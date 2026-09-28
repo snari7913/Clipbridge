@@ -1,0 +1,33 @@
+{
+  "name": "clipbridge",
+  "productName": "Clipbridge",
+  "version": "0.1.0",
+  "description": "Account-based clipboard sync for Windows and macOS",
+  "main": "src/main.cjs",
+  "type": "module",
+  "scripts": {
+    "build:renderer": "esbuild src/renderer.js --bundle --format=iife --platform=browser --outfile=src/renderer.bundle.js",
+    "prestart": "npm run build:renderer",
+    "start": "electron .",
+    "check": "node --check src/main.cjs && node --check src/preload.cjs && node --check src/renderer.js",
+    "predist": "npm run build:renderer",
+    "dist": "electron-builder"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.57.4"
+  },
+  "devDependencies": {
+    "electron": "44.4.5",
+    "electron-builder": "26.15.3",
+    "esbuild": "0.28.2"
+  },
+  "build": {
+    "appId": "app.clipbridge.desktop",
+    "productName": "Clipbridge",
+    "files": ["src/**/*", "node_modules/**/*", "package.json"],
+    "directories": { "buildResources": "build", "output": "release" },
+    "mac": { "icon": "build/icon.png", "category": "public.app-category.productivity" },
+    "win": { "icon": "build/icon.png", "target": "nsis" },
+    "protocols": [{ "name": "Clipbridge login", "schemes": ["clipbridge"] }]
+  }
+}

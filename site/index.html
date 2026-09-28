@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="같은 Google 계정으로 로그인한 Mac과 Windows 사이에서 텍스트 클립보드를 이어주는 Clipbridge." />
+    <meta name="theme-color" content="#17212b" />
+    <title>Clipbridge — 복사한 문장을 다음 컴퓨터로</title>
+    <link rel="icon" href="assets/icon.png" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="nav wrap">
+      <a class="brand" href="/" aria-label="Clipbridge 홈">
+        <img src="assets/icon.png" alt="" />
+        <span>Clipbridge</span>
+      </a>
+      <nav aria-label="주요 메뉴">
+        <a href="#how">작동 방식</a>
+        <a href="#privacy">개인정보</a>
+        <a class="nav-download" href="https://github.com/snari7913/Clipbridge/releases/download/v0.1.0/Clipbridge-0.1.0-arm64.dmg">macOS용 받기</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero wrap">
+        <div class="hero-copy">
+          <p class="availability"><span></span> macOS 공개 베타</p>
+          <h1>여기서 복사하고,<br />저기서 붙여넣으세요.</h1>
+          <p class="lede">같은 Google 계정으로 로그인한 컴퓨터끼리 텍스트 클립보드를 실시간으로 이어줍니다. 파일을 만들거나 메신저를 열 필요가 없습니다.</p>
+          <div class="actions">
+            <a class="primary" href="https://github.com/snari7913/Clipbridge/releases/download/v0.1.0/Clipbridge-0.1.0-arm64.dmg">Clipbridge for macOS</a>
+            <span>Apple Silicon · 베타 0.1.0</span>
+          </div>
+          <p class="unsigned-note">현재 베타 앱은 개발자 서명이 없습니다. 처음 실행할 때 macOS의 보안 안내가 표시될 수 있습니다.</p>
+        </div>
+
+        <div class="handoff" aria-label="두 컴퓨터 사이에서 클립보드가 전달되는 모습">
+          <article class="machine machine-a">
+            <span class="machine-label">Mac</span>
+            <p>회의 링크가 여기 있어요.</p>
+            <small>복사됨</small>
+          </article>
+          <div class="route" aria-hidden="true"><i></i><b></b><i></i></div>
+          <article class="machine machine-b">
+            <span class="machine-label">다른 컴퓨터</span>
+            <p>회의 링크가 여기 있어요.</p>
+            <small>도착함</small>
+          </article>
+        </div>
+      </section>
+
+      <section class="proof" id="how">
+        <div class="wrap proof-grid">
+          <div>
+            <h2>계정 하나가<br />연결선이 됩니다.</h2>
+          </div>
+          <ol>
+            <li><strong>로그인</strong><span>각 컴퓨터에서 같은 Google 계정을 선택합니다.</span></li>
+            <li><strong>복사</strong><span>어느 기기에서든 필요한 텍스트를 복사합니다.</span></li>
+            <li><strong>붙여넣기</strong><span>연결된 다른 기기의 클립보드에 바로 도착합니다.</span></li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="privacy wrap" id="privacy">
+        <div class="privacy-mark"><img src="assets/mark-white-120.png" alt="" /></div>
+        <div>
+          <h2>클립보드는 기록이 아니라 통로로 다룹니다.</h2>
+          <p>Clipbridge는 클립보드 텍스트를 계정에 저장하는 기능을 만들지 않았습니다. 전송 내용은 로그인한 기기 사이의 실시간 채널을 통해 전달됩니다.</p>
+          <a href="privacy.html">개인정보처리방침 읽기</a>
+        </div>
+      </section>
+
+      <section class="final-cta wrap">
+        <p>복사와 붙여넣기 사이에 있던 한 단계를 없애세요.</p>
+        <a class="primary" href="https://github.com/snari7913/Clipbridge/releases/download/v0.1.0/Clipbridge-0.1.0-arm64.dmg">macOS용 DMG 다운로드</a>
+      </section>
+    </main>
+
+    <footer class="footer wrap">
+      <div class="brand"><img src="assets/icon.png" alt="" /><span>Clipbridge</span></div>
+      <p>© 2026 Clipbridge</p>
+      <div><a href="privacy.html">개인정보처리방침</a><a href="terms.html">서비스 이용약관</a></div>
+    </footer>
+  </body>
+</html>

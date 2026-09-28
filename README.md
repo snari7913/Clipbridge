@@ -1,0 +1,42 @@
+# Clipbridge
+
+같은 Google 계정으로 로그인한 Windows/macOS 기기 사이에서 텍스트 클립보드를 실시간으로 동기화하는 데스크톱 앱입니다. Supabase는 앱 개발자가 한 번 설정하며, 최종 사용자는 Supabase 프로젝트 정보나 API 키를 입력하지 않습니다.
+
+[macOS용 Clipbridge v0.1.0 다운로드](https://github.com/snari7913/Clipbridge/releases/tag/v0.1.0)
+
+## 현재 지원
+
+- 시스템 브라우저를 이용한 Google 로그인
+- 같은 Supabase 계정의 기기만 참여하는 비공개 Realtime 채널
+- 텍스트 클립보드 양방향 동기화
+- 연결된 기기 수 표시
+- 원격으로 받은 텍스트의 재전송 루프 방지
+- 클립보드 내용을 데이터베이스에 저장하지 않는 Broadcast 전송
+
+이미지, 파일, 종단간 암호화와 자동 업데이트는 후속 단계입니다. 현재 전송은 TLS로 보호되지만 응용 계층 종단간 암호화는 아직 적용되지 않았습니다. macOS 베타 DMG는 Apple 개발자 서명 및 공증 전 빌드입니다.
+
+## Supabase 설정
+
+1. Supabase에서 새 프로젝트를 생성합니다.
+2. Google Auth Platform에서 OAuth 클라이언트를 만들고 Google의 Authorized redirect URI에 Supabase Dashboard가 보여주는 callback URL을 등록합니다.
+3. Supabase Authentication → Providers에서 Google Client ID와 Client Secret을 등록합니다.
+4. Supabase Authentication → URL Configuration의 Redirect URLs에 `clipbridge://auth/callback`을 추가합니다.
+5. SQL Editor에서 [`supabase/setup.sql`](supabase/setup.sql)을 실행합니다.
+6. Realtime Settings에서 **Allow public access**를 끕니다.
+7. Project Settings에서 Project URL과 Publishable key를 복사해 [`src/config.json`](src/config.json)에 넣습니다. 이 작업은 개발자가 배포 전에 한 번만 합니다. Secret/service-role key는 절대 앱에 넣지 마세요.
+
+## 실행
+
+```bash
+npm install
+npm start
+```
+
+두 컴퓨터에 앱을 실행하고 같은 Google 계정으로 로그인합니다. 한쪽에서 텍스트를 복사하면 다른 쪽의 클립보드로 전달됩니다.
+
+## 보안 메모
+
+- 비공개 채널은 토픽의 사용자 ID가 로그인한 JWT의 `auth.uid()`와 같은 경우에만 읽고 쓸 수 있습니다.
+- Publishable key는 클라이언트 배포용 공개 키입니다. RLS가 실제 사용자 격리를 담당합니다.
+- 비밀번호와 서비스 역할 키를 소스 코드에 저장하지 않습니다.
+- 운영 배포 전에는 기기별 키 교환과 종단간 암호화를 추가해야 합니다.
