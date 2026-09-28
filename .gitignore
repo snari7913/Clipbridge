@@ -2,7 +2,6 @@ node_modules/
 .env
 dist/
 release/
-site/downloads/*.dmg
 Clipbridge-site.zip
 *.log
 .DS_Store
