@@ -1,7 +1,7 @@
 import { createClient } from '../node_modules/@supabase/supabase-js/dist/module/index.js';
 
 const $ = (selector) => document.querySelector(selector);
-const state = { supabase: null, session: null, channel: null, device: null, enabled: true, seenIds: new Set() };
+const state = { supabase: null, session: null, channel: null, device: null, enabled: true, seenIds: new Set(), peers: [] };
 
 function setBadge(text, online = false) {
   const badge = $('#connectionBadge');
@@ -15,8 +15,13 @@ function showMessage(text, isError = false) {
 }
 
 function updatePresenceStatus() {
-  const count = state.channel ? Object.keys(state.channel.presenceState()).length : 0;
-  const otherDevices = Math.max(0, count - 1);
+  const presences = state.channel ? Object.values(state.channel.presenceState()).flat() : [];
+  const unique = new Map();
+  for (const peer of presences) {
+    if (peer.deviceId && peer.deviceId !== state.device.id) unique.set(peer.deviceId, peer);
+  }
+  state.peers = [...unique.values()];
+  const otherDevices = state.peers.length;
   if (otherDevices > 0) {
     setBadge('연결됨', true);
     $('#peerCount').textContent = `다른 기기 ${otherDevices}대 연결됨`;
@@ -30,6 +35,55 @@ function updatePresenceStatus() {
   }
 }
 
+function platformLabel(peer) {
+  if (peer.type === 'mobile') return peer.platform === 'ios' ? 'iPhone' : '모바일';
+  if (peer.platform === 'darwin') return peer.model || 'Mac';
+  if (peer.platform === 'win32') return peer.model || 'Windows PC';
+  return peer.model || peer.platform || '기기';
+}
+
+async function sendClipboard(text, targetDeviceId) {
+  const id = crypto.randomUUID();
+  state.seenIds.add(id);
+  const status = await state.channel.send({
+    type: 'broadcast', event: 'clipboard',
+    payload: {
+      id, text, targetDeviceId,
+      deviceId: state.device.id,
+      deviceName: state.device.name,
+      createdAt: new Date().toISOString(),
+    },
+  });
+  $('#lastActivity').textContent = status === 'ok' ? '선택한 기기로 전송했습니다.' : '전송에 실패했습니다.';
+}
+
+function chooseTarget(text, peers) {
+  const options = $('#targetOptions');
+  options.replaceChildren();
+  for (const peer of peers) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = `target-device ${peer.type === 'mobile' ? 'mobile' : ''}`;
+
+    const icon = document.createElement('span');
+    icon.className = 'target-device-icon';
+    icon.setAttribute('aria-hidden', 'true');
+    const name = document.createElement('strong');
+    name.textContent = peer.deviceName || platformLabel(peer);
+    const model = document.createElement('small');
+    model.textContent = platformLabel(peer);
+    const action = document.createElement('em');
+    action.textContent = '이 기기로 보낼게요';
+    button.append(icon, name, model, action);
+    button.addEventListener('click', async () => {
+      $('#targetDialog').close();
+      await sendClipboard(text, peer.deviceId);
+    });
+    options.append(button);
+  }
+  if (!$('#targetDialog').open) $('#targetDialog').showModal();
+}
+
 async function openAccountChannel(session) {
   if (state.channel) await state.supabase.removeChannel(state.channel);
   const topic = `account:${session.user.id}`;
@@ -40,6 +94,7 @@ async function openAccountChannel(session) {
   state.channel
     .on('broadcast', { event: 'clipboard' }, async ({ payload }) => {
       if (!state.enabled || payload.deviceId === state.device.id || state.seenIds.has(payload.id)) return;
+      if (payload.targetDeviceId && payload.targetDeviceId !== state.device.id) return;
       state.seenIds.add(payload.id);
       const result = await window.clipBridge.applyRemoteText(payload.text);
       if (result.ok) $('#lastActivity').textContent = `${payload.deviceName}에서 텍스트를 받았습니다.`;
@@ -49,7 +104,15 @@ async function openAccountChannel(session) {
     })
     .subscribe(async (status, error) => {
       if (status === 'SUBSCRIBED') {
-        await state.channel.track({ deviceName: state.device.name, platform: state.device.platform, onlineAt: new Date().toISOString() });
+        await state.channel.track({
+          deviceId: state.device.id,
+          deviceName: state.device.name,
+          model: state.device.model,
+          platform: state.device.platform,
+          type: 'desktop',
+          canReceive: true,
+          onlineAt: new Date().toISOString(),
+        });
         setBadge('연결 중…');
         $('#syncStatus').textContent = '다른 기기를 기다리는 중';
         $('#lastActivity').textContent = '클립보드 대기 중…';
@@ -127,13 +190,14 @@ $('#logoutButton').addEventListener('click', async () => {
 
 window.clipBridge.onLocalClipboard(async ({ text }) => {
   if (!state.enabled || !state.channel) return;
-  const id = crypto.randomUUID();
-  state.seenIds.add(id);
-  const status = await state.channel.send({
-    type: 'broadcast', event: 'clipboard',
-    payload: { id, text, deviceId: state.device.id, deviceName: state.device.name, createdAt: new Date().toISOString() },
-  });
-  $('#lastActivity').textContent = status === 'ok' ? '방금 복사한 텍스트를 전송했습니다.' : '전송에 실패했습니다.';
+  const recipients = state.peers.filter((peer) => peer.canReceive !== false);
+  if (recipients.length === 0) {
+    $('#lastActivity').textContent = '받을 기기가 연결되어 있지 않습니다.';
+  } else if (recipients.length === 1) {
+    await sendClipboard(text, recipients[0].deviceId);
+  } else {
+    chooseTarget(text, recipients);
+  }
 });
 
 async function initialize() {

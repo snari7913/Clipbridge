@@ -19,6 +19,9 @@
 
 1. Supabase에서 새 프로젝트를 생성합니다.
 2. Google Auth Platform에서 OAuth 클라이언트를 만들고 Google의 Authorized redirect URI에 Supabase Dashboard가 보여주는 callback URL을 등록합니다.
+
+모바일 웹앱을 배포한 뒤 Supabase **Authentication → URL Configuration → Redirect URLs**에
+배포 주소의 `/app/` 경로도 추가해야 합니다. 예: `https://example.netlify.app/app/`
 3. Supabase Authentication → Providers에서 Google Client ID와 Client Secret을 등록합니다.
 4. Supabase Authentication → URL Configuration의 Redirect URLs에 `clipbridge://auth/callback`을 추가합니다.
 5. SQL Editor에서 [`supabase/setup.sql`](supabase/setup.sql)을 실행합니다.

@@ -2,6 +2,8 @@ const { app, BrowserWindow, clipboard, ipcMain, shell } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
+const crypto = require('node:crypto');
+const { execFileSync } = require('node:child_process');
 
 let window;
 let watching = false;
@@ -9,6 +11,36 @@ let lastText = '';
 let lastRemoteText = '';
 let watchTimer;
 let pendingAuthUrl = null;
+
+function getPersistentDeviceId() {
+  const idPath = path.join(app.getPath('userData'), 'device-id');
+  try {
+    const saved = fs.readFileSync(idPath, 'utf8').trim();
+    if (saved) return saved;
+  } catch {}
+  const id = crypto.randomUUID();
+  fs.mkdirSync(path.dirname(idPath), { recursive: true });
+  fs.writeFileSync(idPath, id, { mode: 0o600 });
+  return id;
+}
+
+function getDeviceModel() {
+  try {
+    if (process.platform === 'darwin') {
+      const output = execFileSync('system_profiler', ['SPHardwareDataType', '-detailLevel', 'mini'], {
+        encoding: 'utf8', timeout: 4000,
+      });
+      return output.match(/Model Name:\s*(.+)/)?.[1]?.trim() || 'Mac';
+    }
+    if (process.platform === 'win32') {
+      return execFileSync('powershell.exe', [
+        '-NoProfile', '-Command',
+        '(Get-CimInstance Win32_ComputerSystem).Model',
+      ], { encoding: 'utf8', timeout: 4000 }).trim() || 'Windows PC';
+    }
+  } catch {}
+  return process.platform === 'darwin' ? 'Mac' : process.platform === 'win32' ? 'Windows PC' : os.type();
+}
 
 const protocol = 'clipbridge';
 if (process.defaultApp && process.argv.length >= 2) {
@@ -97,7 +129,9 @@ function startWatching() {
 ipcMain.handle('device:info', () => ({
   name: os.hostname(),
   platform: process.platform,
-  id: `${os.hostname()}-${process.platform}`,
+  model: getDeviceModel(),
+  type: 'desktop',
+  id: getPersistentDeviceId(),
 }));
 
 ipcMain.handle('app:get-config', () => {
@@ -135,6 +169,9 @@ ipcMain.handle('clipboard:apply-remote', (_event, text) => {
 });
 
 app.whenReady().then(() => {
+  if (process.platform === 'darwin') {
+    app.dock.setIcon(path.join(__dirname, '..', 'build', 'icon.png'));
+  }
   createWindow();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

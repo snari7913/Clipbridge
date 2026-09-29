@@ -31,6 +31,7 @@ h1 span { display: block; white-space: nowrap; }
 .lede { max-width: 610px; margin: 30px 0 0; color: var(--muted); font-size: 17px; line-height: 1.75; word-break: keep-all; }
 .actions { display: flex; align-items: center; gap: 18px; margin-top: 34px; }
 .actions span { color: var(--muted); font-size: 12px; }
+.mobile-entry { font-size: 14px; text-decoration-color: var(--teal); }
 .primary { display: inline-flex; align-items: center; justify-content: center; min-height: 50px; padding: 0 21px; background: var(--ink); color: white; text-decoration: none; font-weight: 500; box-shadow: 5px 5px 0 var(--teal); }
 .primary:focus-visible, a:focus-visible { outline: 3px solid rgba(35,181,165,.4); outline-offset: 4px; }
 .unsigned-note { max-width: 520px; margin: 22px 0 0; color: #6e5b35; font-size: 12px; line-height: 1.6; }
@@ -79,7 +80,8 @@ h1 span { display: block; white-space: nowrap; }
 @media (max-width: 650px) {
   .wrap { width: min(100% - 36px, 1180px); }
   .nav { min-height: 76px; }
-  nav > a:not(.nav-download) { display: none; }
+  nav { gap: 17px; }
+  nav > a:not(.nav-download):not(.nav-mobile) { display: none; }
   .hero { padding-block: 62px 78px; gap: 48px; }
   h1 { font-size: clamp(38px, 10.5vw, 52px); }
   h1 span { white-space: normal; }

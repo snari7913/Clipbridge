@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
+    <div class="window-drag-region" aria-hidden="true"></div>
     <main class="shell">
       <header class="brandbar">
         <img class="mark" src="assets/clipbridge-icon.png" alt="" aria-hidden="true" />
@@ -64,6 +65,17 @@
         </footer>
       </section>
     </main>
+
+    <dialog id="targetDialog" class="target-dialog">
+      <form method="dialog" class="target-sheet">
+        <div class="target-heading">
+          <p>클립보드가 준비됐어요</p>
+          <h2>어떤 기기에 붙여넣을까요?</h2>
+        </div>
+        <div id="targetOptions" class="target-options"></div>
+        <button class="target-cancel" value="cancel" type="submit">이번 복사는 보내지 않기</button>
+      </form>
+    </dialog>
     <script src="renderer.bundle.js"></script>
   </body>
 </html>

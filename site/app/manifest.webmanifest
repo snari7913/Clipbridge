@@ -1,0 +1,13 @@
+{
+  "name": "Clipbridge",
+  "short_name": "Clipbridge",
+  "description": "컴퓨터에서 복사한 텍스트를 휴대폰으로 받습니다.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#eef2ef",
+  "theme_color": "#17212b",
+  "icons": [
+    { "src": "../assets/icon.png", "sizes": "1254x1254", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
