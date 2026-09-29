@@ -178,7 +178,7 @@ ipcMain.handle('clipboard:apply-remote', (_event, text) => {
 });
 
 app.whenReady().then(() => {
-  if (process.platform === 'darwin') {
+  if (process.platform === 'darwin' && !app.isPackaged) {
     app.dock.setIcon(path.join(__dirname, '..', 'build', 'icon.png'));
   }
   createWindow();
