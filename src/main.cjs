@@ -55,11 +55,19 @@ function getAuthUrl(argv) {
   return argv.find((value) => value.startsWith(`${protocol}://`)) || null;
 }
 
+function focusWindow() {
+  if (!window || window.isDestroyed()) return;
+  if (window.isMinimized()) window.restore();
+  window.show();
+  window.moveTop();
+  app.focus({ steal: true });
+  window.focus();
+}
+
 function deliverAuthUrl(url) {
   if (!url) return;
   if (window && !window.isDestroyed()) {
-    window.show();
-    window.focus();
+    focusWindow();
     window.webContents.send('auth:callback', url);
   } else {
     pendingAuthUrl = url;
@@ -91,6 +99,7 @@ function createWindow() {
 
   window.loadFile(path.join(__dirname, 'index.html'));
   window.webContents.once('did-finish-load', () => {
+    focusWindow();
     if (pendingAuthUrl) {
       deliverAuthUrl(pendingAuthUrl);
       pendingAuthUrl = null;
@@ -175,6 +184,7 @@ app.whenReady().then(() => {
   createWindow();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    else focusWindow();
   });
 });
 
