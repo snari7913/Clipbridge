@@ -37,7 +37,7 @@
     "deep-link": { "desktop": { "schemes": ["clipbridge"] } },
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEFGNUZDMUIxQkI1ODM0NUMKUldSY05GaTdzY0ZmcjR3eEJxRmxxaStZU3MrNmRZdnRpSm1PbDhCV0NHaUhZc2RUYXRpSENCTjUK",
-      "endpoints": ["https://silly-pegasus-bc5694.netlify.app/updates/latest.json"],
+      "endpoints": ["https://clipbridge.duckdns.org/updates/latest.json"],
       "windows": { "installMode": "passive" }
     }
   }
