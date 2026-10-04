@@ -1,7 +1,34 @@
 import { createClient } from '../node_modules/@supabase/supabase-js/dist/module/index.js';
+import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
+import { getCurrent, onOpenUrl } from '@tauri-apps/plugin-deep-link';
+import { openUrl } from '@tauri-apps/plugin-opener';
+
+const clipBridge = {
+  getDeviceInfo: () => invoke('get_device_info'),
+  getConfig: async () => ({
+    supabaseUrl: 'https://mlhnaizofrknrydaxpuo.supabase.co',
+    supabasePublishableKey: 'sb_publishable_PyeNPMJ28i0t-8iBhcvTAQ_T1Hgin5K',
+  }),
+  openAuthBrowser: async (url) => {
+    try { await openUrl(url); return { ok: true }; } catch { return { ok: false }; }
+  },
+  onAuthCallback: (callback) => {
+    getCurrent().then((urls) => urls?.forEach(callback)).catch(() => {});
+    onOpenUrl((urls) => urls.forEach(callback)).catch(() => {});
+  },
+  setSync: (enabled) => invoke('set_sync', { enabled }),
+  applyRemoteText: (text) => invoke('apply_remote_text', { text }),
+  logEvent: (event, details = {}) => invoke('log_event', { event, details }),
+  onLocalClipboard: (callback) => listen('clipboard-local-change', (event) => callback(event.payload)),
+};
 
 const $ = (selector) => document.querySelector(selector);
-const state = { supabase: null, session: null, channel: null, device: null, enabled: true, seenIds: new Set(), peers: [] };
+const state = { supabase: null, session: null, channel: null, device: null, enabled: true, seenIds: new Set(), peers: [], pending: new Map(), reconnectTimer: null };
+
+function logEvent(event, details = {}) {
+  clipBridge.logEvent(event, details).catch(() => {});
+}
 
 function setBadge(text, online = false) {
   const badge = $('#connectionBadge');
@@ -45,16 +72,34 @@ function platformLabel(peer) {
 async function sendClipboard(text, targetDeviceId) {
   const id = crypto.randomUUID();
   state.seenIds.add(id);
-  const status = await state.channel.send({
-    type: 'broadcast', event: 'clipboard',
-    payload: {
-      id, text, targetDeviceId,
-      deviceId: state.device.id,
-      deviceName: state.device.name,
-      createdAt: new Date().toISOString(),
-    },
-  });
-  $('#lastActivity').textContent = status === 'ok' ? '선택한 기기로 전송했습니다.' : '전송에 실패했습니다.';
+  const payload = {
+    id, text, targetDeviceId: targetDeviceId || null,
+    deviceId: state.device.id,
+    deviceName: state.device.name,
+    createdAt: new Date().toISOString(),
+  };
+  state.pending.set(id, { attempts: 0, acknowledged: false });
+
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    const pending = state.pending.get(id);
+    if (!pending || pending.acknowledged) break;
+    pending.attempts = attempt;
+    const status = await state.channel.send({ type: 'broadcast', event: 'clipboard', payload });
+    logEvent('clipboard-sent', { id, attempt, status, targeted: Boolean(targetDeviceId) });
+    if (status !== 'ok') {
+      $('#lastActivity').textContent = `전송 재시도 중… (${attempt}/3)`;
+    } else {
+      $('#lastActivity').textContent = targetDeviceId ? '선택한 기기에 전송 중…' : '다른 기기에 전송 중…';
+    }
+    await new Promise((resolve) => setTimeout(resolve, 900));
+  }
+
+  const pending = state.pending.get(id);
+  if (pending && !pending.acknowledged) {
+    $('#lastActivity').textContent = '전송했지만 상대 기기의 수신 확인이 없습니다.';
+    logEvent('clipboard-ack-timeout', { id, attempts: pending.attempts });
+  }
+  setTimeout(() => state.pending.delete(id), 30_000);
 }
 
 function chooseTarget(text, peers) {
@@ -85,6 +130,7 @@ function chooseTarget(text, peers) {
 }
 
 async function openAccountChannel(session) {
+  clearTimeout(state.reconnectTimer);
   if (state.channel) await state.supabase.removeChannel(state.channel);
   await state.supabase.realtime.setAuth(session.access_token);
   const topic = `account:${session.user.id}`;
@@ -94,18 +140,40 @@ async function openAccountChannel(session) {
 
   state.channel
     .on('broadcast', { event: 'clipboard' }, async ({ payload }) => {
-      if (!state.enabled || payload.deviceId === state.device.id || state.seenIds.has(payload.id)) return;
+      if (!state.enabled || payload.deviceId === state.device.id) return;
       if (payload.targetDeviceId && payload.targetDeviceId !== state.device.id) return;
+      if (state.seenIds.has(payload.id)) {
+        await state.channel.send({
+          type: 'broadcast', event: 'clipboard-ack',
+          payload: { id: payload.id, deviceId: state.device.id, targetDeviceId: payload.deviceId },
+        });
+        return;
+      }
       state.seenIds.add(payload.id);
-      const result = await window.clipBridge.applyRemoteText(payload.text);
-      if (result.ok) $('#lastActivity').textContent = `${payload.deviceName}에서 텍스트를 받았습니다.`;
+      const result = await clipBridge.applyRemoteText(payload.text);
+      if (result.ok) {
+        $('#lastActivity').textContent = `${payload.deviceName}에서 텍스트를 받았습니다.`;
+        logEvent('clipboard-received', { id: payload.id, from: payload.deviceId, length: payload.text.length });
+        await state.channel.send({
+          type: 'broadcast', event: 'clipboard-ack',
+          payload: { id: payload.id, deviceId: state.device.id, targetDeviceId: payload.deviceId },
+        });
+      }
+    })
+    .on('broadcast', { event: 'clipboard-ack' }, ({ payload }) => {
+      if (payload.targetDeviceId !== state.device.id) return;
+      const pending = state.pending.get(payload.id);
+      if (!pending) return;
+      pending.acknowledged = true;
+      $('#lastActivity').textContent = '다른 기기의 클립보드에 도착했습니다.';
+      logEvent('clipboard-acknowledged', { id: payload.id, by: payload.deviceId });
     })
     .on('presence', { event: 'sync' }, () => {
       updatePresenceStatus();
     })
     .subscribe(async (status, error) => {
       if (status === 'SUBSCRIBED') {
-        await state.channel.track({
+        const trackStatus = await state.channel.track({
           deviceId: state.device.id,
           deviceName: state.device.name,
           model: state.device.model,
@@ -114,13 +182,18 @@ async function openAccountChannel(session) {
           canReceive: true,
           onlineAt: new Date().toISOString(),
         });
+        logEvent('channel-subscribed', { topic, trackStatus });
         setBadge('연결 중…');
         $('#syncStatus').textContent = '다른 기기를 기다리는 중';
         $('#lastActivity').textContent = '클립보드 대기 중…';
-        await window.clipBridge.setSync(state.enabled);
+        await clipBridge.setSync(state.enabled);
       } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
         setBadge('채널 연결 실패');
         $('#syncStatus').textContent = error?.message || '실시간 채널을 확인하세요';
+        logEvent('channel-error', { status, message: error?.message || '' });
+        state.reconnectTimer = setTimeout(() => {
+          if (state.session) openAccountChannel(state.session).catch(() => {});
+        }, 3000);
       }
     });
 }
@@ -164,7 +237,7 @@ $('#googleLoginButton').addEventListener('click', async () => {
     $('#googleLoginButton').disabled = false;
     return;
   }
-  const result = await window.clipBridge.openAuthBrowser(data.url);
+  const result = await clipBridge.openAuthBrowser(data.url);
   if (!result.ok) {
     showMessage('브라우저를 열지 못했습니다.', true);
     $('#googleLoginButton').disabled = false;
@@ -173,7 +246,7 @@ $('#googleLoginButton').addEventListener('click', async () => {
 
 $('#syncToggle').addEventListener('change', async (event) => {
   state.enabled = event.target.checked;
-  await window.clipBridge.setSync(state.enabled);
+  await clipBridge.setSync(state.enabled);
   if (state.enabled) updatePresenceStatus();
   else {
     setBadge('일시 정지');
@@ -183,17 +256,19 @@ $('#syncToggle').addEventListener('change', async (event) => {
 });
 
 $('#logoutButton').addEventListener('click', async () => {
-  await window.clipBridge.setSync(false);
+  await clipBridge.setSync(false);
   if (state.channel) await state.supabase.removeChannel(state.channel);
   await state.supabase.auth.signOut();
   location.reload();
 });
 
-window.clipBridge.onLocalClipboard(async ({ text }) => {
+clipBridge.onLocalClipboard(async ({ text }) => {
   if (!state.enabled || !state.channel) return;
   const recipients = state.peers.filter((peer) => peer.canReceive !== false);
   if (recipients.length === 0) {
-    $('#lastActivity').textContent = '받을 기기가 연결되어 있지 않습니다.';
+    // Presence may briefly be stale even while another client is subscribed.
+    // Broadcast anyway so clipboard delivery never depends on the device list.
+    await sendClipboard(text, null);
   } else if (recipients.length === 1) {
     await sendClipboard(text, recipients[0].deviceId);
   } else {
@@ -202,9 +277,9 @@ window.clipBridge.onLocalClipboard(async ({ text }) => {
 });
 
 async function initialize() {
-  window.clipBridge.onAuthCallback(handleAuthCallback);
-  state.device = await window.clipBridge.getDeviceInfo();
-  const config = await window.clipBridge.getConfig();
+  clipBridge.onAuthCallback(handleAuthCallback);
+  state.device = await clipBridge.getDeviceInfo();
+  const config = await clipBridge.getConfig();
   const configured = config.supabaseUrl.startsWith('https://') && config.supabasePublishableKey.length > 20;
 
   if (!configured) {
@@ -215,6 +290,13 @@ async function initialize() {
 
   state.supabase = createClient(config.supabaseUrl, config.supabasePublishableKey, {
     auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
+  });
+  state.supabase.auth.onAuthStateChange((event, session) => {
+    if (!session || !['SIGNED_IN', 'TOKEN_REFRESHED'].includes(event)) return;
+    state.session = session;
+    state.supabase.realtime.setAuth(session.access_token).then(() => {
+      logEvent('realtime-token-updated', { event });
+    }).catch((error) => logEvent('realtime-token-error', { message: error.message }));
   });
   const { data } = await state.supabase.auth.getSession();
   if (data.session) await showSignedIn(data.session);

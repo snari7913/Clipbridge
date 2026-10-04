@@ -1,0 +1,25 @@
+[package]
+name = "clipbridge"
+version = "0.2.0"
+description = "Native clipboard sync for Windows and macOS"
+authors = ["Clipbridge"]
+edition = "2024"
+
+[lib]
+name = "clipbridge_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.5.3", features = [] }
+
+[dependencies]
+arboard = "3.6.1"
+hostname = "0.4.1"
+serde = { version = "1.0.228", features = ["derive"] }
+serde_json = "1.0.145"
+tauri = { version = "2.12.1", features = ["macos-private-api"] }
+tauri-plugin-deep-link = "2.4.6"
+tauri-plugin-opener = "2.5.3"
+tauri-plugin-single-instance = { version = "2.3.6", features = ["deep-link"] }
+uuid = { version = "1.18.1", features = ["v4"] }
+

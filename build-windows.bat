@@ -9,6 +9,14 @@ if errorlevel 1 (
   exit /b 1
 )
 
+where cargo >nul 2>nul
+if errorlevel 1 (
+  echo Rust is required to build Clipbridge. Install it from https://rustup.rs/
+  echo End users do not need Rust; it is only needed on the build computer.
+  pause
+  exit /b 1
+)
+
 echo [1/4] Installing dependencies...
 call npm ci
 if errorlevel 1 goto :failed
@@ -18,12 +26,12 @@ call npm run check
 if errorlevel 1 goto :failed
 
 echo [3/4] Building Clipbridge for Windows x64...
-call npm run dist:win
+call npm run build:win
 if errorlevel 1 goto :failed
 
 echo [4/4] Build complete.
-echo Installer: release\Clipbridge-Setup-0.1.1-x64.exe
-start "" "%~dp0release"
+echo Installer folder: src-tauri\target\release\bundle\nsis
+start "" "%~dp0src-tauri\target\release\bundle\nsis"
 pause
 exit /b 0
 

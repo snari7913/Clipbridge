@@ -1,8 +1,8 @@
 # Clipbridge
 
-같은 Google 계정으로 로그인한 Windows/macOS 기기 사이에서 텍스트 클립보드를 실시간으로 동기화하는 데스크톱 앱입니다. Supabase는 앱 개발자가 한 번 설정하며, 최종 사용자는 Supabase 프로젝트 정보나 API 키를 입력하지 않습니다.
+같은 Google 계정으로 로그인한 Windows/macOS 기기 사이에서 텍스트 클립보드를 실시간으로 동기화하는 Tauri/Rust 데스크톱 앱입니다. Electron을 사용하지 않습니다. Supabase는 앱 개발자가 한 번 설정하며, 최종 사용자는 Supabase 프로젝트 정보나 API 키를 입력하지 않습니다.
 
-[macOS용 Clipbridge v0.1.0 다운로드](https://github.com/snari7913/Clipbridge/releases/tag/v0.1.0)
+0.2.0부터 Electron 대신 Tauri/Rust 기반 설치 파일을 제공합니다.
 
 ## 현재 지원
 
@@ -26,7 +26,7 @@
 4. Supabase Authentication → URL Configuration의 Redirect URLs에 `clipbridge://auth/callback`을 추가합니다.
 5. SQL Editor에서 [`supabase/setup.sql`](supabase/setup.sql)을 실행합니다.
 6. Realtime Settings에서 **Allow public access**를 끕니다.
-7. Project Settings에서 Project URL과 Publishable key를 복사해 [`src/config.json`](src/config.json)에 넣습니다. 이 작업은 개발자가 배포 전에 한 번만 합니다. Secret/service-role key는 절대 앱에 넣지 마세요.
+7. Project Settings의 Project URL과 Publishable key는 앱 빌드 설정에 포함합니다. 이 작업은 개발자가 배포 전에 한 번만 합니다. Secret/service-role key는 절대 앱에 넣지 마세요.
 
 ## 실행
 
@@ -39,8 +39,8 @@ npm start
 
 ## Windows 빌드와 테스트
 
-Windows 컴퓨터에서 저장소를 내려받은 뒤 `build-windows.bat`을 더블클릭합니다. Node.js LTS가 필요합니다.
-검사와 빌드가 끝나면 `release\Clipbridge-Setup-0.1.1-x64.exe`가 생성되고 결과 폴더가 자동으로 열립니다.
+Windows 컴퓨터에서 저장소를 내려받은 뒤 `build-windows.bat`을 더블클릭합니다. 빌드 컴퓨터에는 Node.js LTS, Rust, Microsoft C++ Build Tools가 필요합니다. 완성된 앱의 최종 사용자는 이 도구들을 설치할 필요가 없습니다.
+검사와 빌드가 끝나면 `src-tauri\target\release\bundle\nsis`에 설치용 `.exe`가 생성되고 결과 폴더가 자동으로 열립니다.
 
 1. 생성된 설치 파일로 Clipbridge를 설치합니다.
 2. Windows와 Mac에서 같은 Google 계정으로 로그인합니다.

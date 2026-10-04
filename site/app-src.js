@@ -57,6 +57,10 @@ async function receiveClipboard(payload) {
   $('#copyCard').classList.remove('empty');
   $('#copyAction').textContent = '클립보드로 옮기는 중…';
   await copyLatest(true);
+  await state.channel.send({
+    type: 'broadcast', event: 'clipboard-ack',
+    payload: { id: payload.id, deviceId: state.deviceId, targetDeviceId: payload.deviceId },
+  });
 }
 
 async function openChannel(session) {

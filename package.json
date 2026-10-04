@@ -1,45 +1,26 @@
 {
   "name": "clipbridge",
   "productName": "Clipbridge",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Account-based clipboard sync for Windows and macOS",
-  "main": "src/main.cjs",
   "type": "module",
   "scripts": {
     "build:renderer": "esbuild src/renderer.js --bundle --format=iife --platform=browser --outfile=src/renderer.bundle.js && esbuild site/app-src.js --bundle --format=iife --platform=browser --outfile=site/app/app.bundle.js",
-    "prestart": "npm run build:renderer",
-    "start": "electron .",
-    "check": "node --check src/main.cjs && node --check src/preload.cjs && node --check src/renderer.js && node --check site/app-src.js && node --check site/app/sw.js",
-    "predist": "npm run build:renderer",
-    "dist": "electron-builder",
-    "dist:win": "npm run build:renderer && electron-builder --win nsis --x64 --publish never"
+    "dev": "tauri dev",
+    "start": "tauri dev",
+    "check": "node --check src/renderer.js && node --check site/app-src.js && node --check site/app/sw.js && cargo check --manifest-path src-tauri/Cargo.toml",
+    "build": "tauri build",
+    "build:mac": "tauri build --bundles app,dmg",
+    "build:win": "tauri build --bundles nsis"
   },
   "dependencies": {
-    "@supabase/supabase-js": "2.57.4"
+    "@supabase/supabase-js": "2.57.4",
+    "@tauri-apps/api": "2.12.1",
+    "@tauri-apps/plugin-deep-link": "2.6.1",
+    "@tauri-apps/plugin-opener": "2.7.0"
   },
   "devDependencies": {
-    "electron": "44.4.5",
-    "electron-builder": "26.15.3",
+    "@tauri-apps/cli": "2.12.1",
     "esbuild": "0.28.2"
-  },
-  "build": {
-    "appId": "app.clipbridge.desktop",
-    "productName": "Clipbridge",
-    "files": ["src/**/*", "node_modules/**/*", "package.json"],
-    "directories": { "buildResources": "build", "output": "release" },
-    "mac": { "icon": "build/icon.icns", "category": "public.app-category.productivity" },
-    "win": {
-      "icon": "build/icon.png",
-      "target": [{ "target": "nsis", "arch": ["x64"] }],
-      "artifactName": "Clipbridge-Setup-${version}-${arch}.${ext}"
-    },
-    "nsis": {
-      "oneClick": true,
-      "perMachine": false,
-      "createDesktopShortcut": true,
-      "createStartMenuShortcut": true,
-      "shortcutName": "Clipbridge"
-    },
-    "protocols": [{ "name": "Clipbridge login", "schemes": ["clipbridge"] }]
   }
 }

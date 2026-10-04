@@ -7952,6 +7952,11 @@ Option 2: Install and provide the "ws" package:
     $("#copyCard").classList.remove("empty");
     $("#copyAction").textContent = "\uD074\uB9BD\uBCF4\uB4DC\uB85C \uC62E\uAE30\uB294 \uC911\u2026";
     await copyLatest(true);
+    await state.channel.send({
+      type: "broadcast",
+      event: "clipboard-ack",
+      payload: { id: payload.id, deviceId: state.deviceId, targetDeviceId: payload.deviceId }
+    });
   }
   async function openChannel(session) {
     if (state.channel) await supabase.removeChannel(state.channel);
