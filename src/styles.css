@@ -39,6 +39,12 @@ button, input, label { -webkit-app-region: no-drag; }
 .target-device em { margin-top: 5px; color: #08675d; font-size: 12px; font-style: normal; }
 .target-cancel { display: block; margin: 0 auto; padding: 8px 12px; border: 0; background: transparent; color: #667478; font-size: 12px; }
 .hidden { display: none !important; }
+.update-banner { display: flex; align-items: center; gap: 18px; margin: 34px 56px -20px; padding: 13px 14px 13px 18px; border: 1px solid #8bcfc5; background: #e5f7f3; color: #173b37; }
+.update-banner span { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 2px; }
+.update-banner strong { font-size: 13px; font-weight: 550; }
+.update-banner small { color: #52716d; font-size: 11px; }
+.update-banner button { flex: 0 0 auto; padding: 8px 13px; border: 0; background: #167f75; color: white; font-size: 12px; font-weight: 500; }
+.update-banner button:disabled { cursor: wait; opacity: .68; }
 .shell { min-height: 100vh; padding: 44px 56px 48px; }
 .brandbar { display: flex; align-items: center; gap: 14px; padding-bottom: 32px; border-bottom: 1px solid #cad1cf; }
 .brandbar h1 { margin: 0; font-size: 20px; letter-spacing: -0.03em; }
@@ -88,4 +94,4 @@ input:focus { border-color: #168f83; box-shadow: 0 0 0 3px rgba(35,181,165,.16);
 .quiet { margin-left: auto; padding: 9px 14px; border: 1px solid #aeb9b7; background: transparent; color: #455256; }
 @keyframes travel { to { left: 105%; } }
 @media (prefers-reduced-motion: reduce) { .bridge-line::after { animation: none; } }
-@media (max-width: 800px) { .shell { padding: 36px 30px; } .setup-view { gap: 35px; } }
+@media (max-width: 800px) { .update-banner { margin: 34px 30px -14px; } .shell { padding: 36px 30px; } .setup-view { gap: 35px; } }

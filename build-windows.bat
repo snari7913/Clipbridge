@@ -17,6 +17,13 @@ if errorlevel 1 (
   exit /b 1
 )
 
+if "%TAURI_SIGNING_PRIVATE_KEY%"=="" (
+  echo TAURI_SIGNING_PRIVATE_KEY must point to the private updater signing key.
+  echo Keep this key private. It must never be committed to GitHub.
+  pause
+  exit /b 1
+)
+
 echo [1/4] Installing dependencies...
 call npm ci
 if errorlevel 1 goto :failed

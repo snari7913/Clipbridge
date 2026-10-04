@@ -50,6 +50,18 @@ Windows 컴퓨터에서 저장소를 내려받은 뒤 `build-windows.bat`을 더
 
 현재 Windows 설치 파일은 코드 서명이 없어 Microsoft Defender SmartScreen 경고가 표시될 수 있습니다.
 
+## 자동 업데이트 배포
+
+앱은 `site/updates/latest.json`을 확인하고 더 높은 버전이 있으면 화면 상단에 업데이트 버튼을 표시합니다. 버튼을 누르면 서명을 검증하고 설치한 뒤 앱을 다시 시작합니다.
+
+1. `package.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`의 버전을 함께 올립니다.
+2. `TAURI_SIGNING_PRIVATE_KEY`를 `/Users/isfp/.clipbridge/clipbridge-updater.key` 또는 안전하게 보관한 동일 키로 설정하고 빌드합니다.
+3. macOS의 `Clipbridge.app.tar.gz`와 Windows의 NSIS 업데이트 번들을 R2에 업로드합니다.
+4. 각 `.sig` 파일의 전체 내용을 `site/updates/latest.json`의 해당 플랫폼 항목에 넣고 URL을 R2 공개 URL로 지정합니다.
+5. 사이트를 Netlify에 다시 배포합니다.
+
+개인 서명 키는 절대 GitHub, Netlify 또는 R2에 업로드하지 마세요. `/Users/isfp/.clipbridge/clipbridge-updater.key`를 별도의 안전한 저장소에 백업해야 합니다.
+
 ## 보안 메모
 
 - 비공개 채널은 토픽의 사용자 ID가 로그인한 JWT의 `auth.uid()`와 같은 경우에만 읽고 쓸 수 있습니다.

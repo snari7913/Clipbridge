@@ -3,6 +3,8 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrent, onOpenUrl } from '@tauri-apps/plugin-deep-link';
 import { openUrl } from '@tauri-apps/plugin-opener';
+import { check } from '@tauri-apps/plugin-updater';
+import { relaunch } from '@tauri-apps/plugin-process';
 
 const clipBridge = {
   getDeviceInfo: () => invoke('get_device_info'),
@@ -24,7 +26,7 @@ const clipBridge = {
 };
 
 const $ = (selector) => document.querySelector(selector);
-const state = { supabase: null, session: null, channel: null, device: null, enabled: true, seenIds: new Set(), peers: [], pending: new Map(), reconnectTimer: null };
+const state = { supabase: null, session: null, channel: null, device: null, enabled: true, seenIds: new Set(), peers: [], pending: new Map(), reconnectTimer: null, update: null };
 
 function logEvent(event, details = {}) {
   clipBridge.logEvent(event, details).catch(() => {});
@@ -40,6 +42,47 @@ function showMessage(text, isError = false) {
   $('#authMessage').textContent = text;
   $('#authMessage').style.color = isError ? '#a33c2e' : '#08675d';
 }
+
+async function checkForUpdate() {
+  try {
+    const update = await check({ timeout: 15_000 });
+    if (!update) return;
+    state.update = update;
+    $('#updateTitle').textContent = `Clipbridge ${update.version} 업데이트 가능`;
+    $('#updateDetail').textContent = update.body || '새 버전을 바로 설치할 수 있어요.';
+    $('#updateBanner').classList.remove('hidden');
+    logEvent('update-available', { version: update.version });
+  } catch (error) {
+    logEvent('update-check-error', { message: error.message });
+  }
+}
+
+$('#updateButton').addEventListener('click', async () => {
+  if (!state.update) return;
+  const button = $('#updateButton');
+  button.disabled = true;
+  let downloaded = 0;
+  let total = 0;
+  try {
+    await state.update.downloadAndInstall((event) => {
+      if (event.event === 'Started') total = event.data.contentLength || 0;
+      if (event.event === 'Progress') downloaded += event.data.chunkLength;
+      if (event.event === 'Finished') {
+        button.textContent = '설치 완료 · 다시 시작 중';
+      } else if (total > 0) {
+        button.textContent = `업데이트 중 ${Math.min(100, Math.round((downloaded / total) * 100))}%`;
+      } else {
+        button.textContent = '업데이트 내려받는 중…';
+      }
+    });
+    await relaunch();
+  } catch (error) {
+    button.disabled = false;
+    button.textContent = '다시 시도';
+    $('#updateDetail').textContent = `업데이트하지 못했어요: ${error.message}`;
+    logEvent('update-install-error', { message: error.message });
+  }
+});
 
 function updatePresenceStatus() {
   const presences = state.channel ? Object.values(state.channel.presenceState()).flat() : [];
@@ -300,6 +343,7 @@ async function initialize() {
   });
   const { data } = await state.supabase.auth.getSession();
   if (data.session) await showSignedIn(data.session);
+  setTimeout(checkForUpdate, 1200);
 }
 
 initialize().catch((error) => showMessage(`앱을 시작하지 못했습니다: ${error.message}`, true));
