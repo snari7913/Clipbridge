@@ -22,6 +22,18 @@
 
 모바일 웹앱을 배포한 뒤 Supabase **Authentication → URL Configuration → Redirect URLs**에
 배포 주소의 `/app/` 경로도 추가해야 합니다. 예: `https://example.netlify.app/app/`
+
+## Windows 빌드와 테스트
+
+GitHub의 **Actions → Build Windows → Run workflow**에서 Windows x64 설치 파일을 만들 수 있습니다.
+완료된 실행의 `Clipbridge-Windows-x64` Artifact를 내려받아 압축을 풀고 설치합니다.
+
+1. Windows와 Mac에서 같은 Google 계정으로 로그인합니다.
+2. 한쪽에서 텍스트를 복사하고 다른 쪽에서 붙여넣습니다.
+3. 수신 기기가 두 대 이상이면 표시되는 기기 선택 화면에서 Windows PC를 선택합니다.
+4. 설치 직후와 재부팅 후 앱 창이 정상적으로 열리는지 확인합니다.
+
+현재 Windows 설치 파일은 코드 서명이 없어 Microsoft Defender SmartScreen 경고가 표시될 수 있습니다.
 3. Supabase Authentication → Providers에서 Google Client ID와 Client Secret을 등록합니다.
 4. Supabase Authentication → URL Configuration의 Redirect URLs에 `clipbridge://auth/callback`을 추가합니다.
 5. SQL Editor에서 [`supabase/setup.sql`](supabase/setup.sql)을 실행합니다.
