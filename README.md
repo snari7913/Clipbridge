@@ -2,7 +2,7 @@
 
 같은 Google 계정으로 로그인한 Windows/macOS 기기 사이에서 텍스트 클립보드를 실시간으로 동기화하는 Tauri/Rust 데스크톱 앱입니다. Electron을 사용하지 않습니다. Supabase는 앱 개발자가 한 번 설정하며, 최종 사용자는 Supabase 프로젝트 정보나 API 키를 입력하지 않습니다.
 
-0.2.0부터 Electron 대신 Tauri/Rust 기반 설치 파일을 제공합니다.
+0.2.1부터 Electron 대신 Tauri/Rust 기반 설치 파일과 앱 내 자동 업데이트를 제공합니다.
 
 ## 현재 지원
 

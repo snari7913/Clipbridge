@@ -1,11 +1,11 @@
 {
-  "version": "0.2.0",
-  "notes": "Clipbridge의 첫 번째 Tauri 기반 자동 업데이트 버전입니다.",
-  "pub_date": "2026-10-04T17:29:00+09:00",
+  "version": "0.2.1",
+  "notes": "앱 안에서 새 버전을 확인하고 바로 설치할 수 있습니다.",
+  "pub_date": "2026-10-04T17:32:00+09:00",
   "platforms": {
     "darwin-aarch64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSY05GaTdzY0ZmcitQcldPV214Q3NDWDFMQmoyNzR2UXZkRk1nWkVkcnlxcjBHZEJBZlVpRHlNbUMzUVNGWFF4Q1VBU2ZvVEhma3ZRN2I0R1FmQVZ5MFdHZVZTVTVSUHdzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzkxMTAyNTYwCWZpbGU6Q2xpcGJyaWRnZS5hcHAudGFyLmd6CXZlcnNpb246MC4yLjAKbFozVEZQMUNSeC9IQ1dCRnFiekYyRW9lQzVkNnZpaVh4bjlXTk43aWJRZGdsbWtHWFNpZnduclFZU3JsUk1maU4xWlNlTEk5MXRyTzdKdUNpUVM5QWc9PQo=",
-      "url": "https://pub-c5de4dfd2478442c82d1dcff170e7085.r2.dev/Clipbridge-0.2.0-darwin-aarch64.app.tar.gz"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSY05GaTdzY0ZmcjBwZytmcDhsaDMzYzE0TTAzQWtOQXRvUFZKektjVDNUUDZIMU4wVU5iZTFPYnN5ckd1RWdISmptejcxbnZBWlFUOXEwbFFFS2hvQTdCY1N4NXNHS0FnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzkxMTAyNzQ4CWZpbGU6Q2xpcGJyaWRnZS5hcHAudGFyLmd6CXZlcnNpb246MC4yLjEKdmFPdi9qUWtwVmczSUdSR1VTQWpsa2xZaGFuZVhIOFFERVFHa2o5SXVUYThYWWQzRXdUdzlvMDZaOFBHUllZMngyVkZlNUtwZE5uUkRKR3JwcG5pRHc9PQo=",
+      "url": "https://pub-c5de4dfd2478442c82d1dcff170e7085.r2.dev/Clipbridge-0.2.1-darwin-aarch64.app.tar.gz"
     }
   }
 }
