@@ -86,6 +86,7 @@ function chooseTarget(text, peers) {
 
 async function openAccountChannel(session) {
   if (state.channel) await state.supabase.removeChannel(state.channel);
+  await state.supabase.realtime.setAuth(session.access_token);
   const topic = `account:${session.user.id}`;
   state.channel = state.supabase.channel(topic, {
     config: { private: true, broadcast: { self: false }, presence: { key: state.device.id } },

@@ -7955,6 +7955,7 @@ Option 2: Install and provide the "ws" package:
   }
   async function openChannel(session) {
     if (state.channel) await supabase.removeChannel(state.channel);
+    await supabase.realtime.setAuth(session.access_token);
     state.channel = supabase.channel(`account:${session.user.id}`, {
       config: { private: true, broadcast: { self: false }, presence: { key: state.deviceId } }
     });

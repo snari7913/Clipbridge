@@ -22,7 +22,7 @@ call npm run dist:win
 if errorlevel 1 goto :failed
 
 echo [4/4] Build complete.
-echo Installer: release\Clipbridge-Setup-0.1.0-x64.exe
+echo Installer: release\Clipbridge-Setup-0.1.1-x64.exe
 start "" "%~dp0release"
 pause
 exit /b 0

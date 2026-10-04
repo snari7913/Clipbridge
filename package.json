@@ -1,7 +1,7 @@
 {
   "name": "clipbridge",
   "productName": "Clipbridge",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Account-based clipboard sync for Windows and macOS",
   "main": "src/main.cjs",
   "type": "module",

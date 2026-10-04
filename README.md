@@ -40,7 +40,7 @@ npm start
 ## Windows 빌드와 테스트
 
 Windows 컴퓨터에서 저장소를 내려받은 뒤 `build-windows.bat`을 더블클릭합니다. Node.js LTS가 필요합니다.
-검사와 빌드가 끝나면 `release\Clipbridge-Setup-0.1.0-x64.exe`가 생성되고 결과 폴더가 자동으로 열립니다.
+검사와 빌드가 끝나면 `release\Clipbridge-Setup-0.1.1-x64.exe`가 생성되고 결과 폴더가 자동으로 열립니다.
 
 1. 생성된 설치 파일로 Clipbridge를 설치합니다.
 2. Windows와 Mac에서 같은 Google 계정으로 로그인합니다.
