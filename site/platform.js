@@ -1,0 +1,55 @@
+(() => {
+  const ua = navigator.userAgent || '';
+  const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(ua)
+    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+  if (isMobile) {
+    window.location.replace(new URL('app/', window.location.href));
+    return;
+  }
+
+  const downloads = [...document.querySelectorAll('.platform-download')];
+  const availability = document.querySelector('#platform-availability');
+  const meta = document.querySelector('#platform-meta');
+  const note = document.querySelector('#platform-note');
+  const mobileEntry = document.querySelector('.mobile-entry');
+
+  const setDownload = ({ href, labels, status, details, help }) => {
+    downloads.forEach((link, index) => {
+      link.href = href;
+      link.textContent = labels[index] || labels.at(-1);
+      link.hidden = false;
+    });
+    if (availability) availability.textContent = status;
+    if (meta) meta.textContent = details;
+    if (note) note.textContent = help;
+    if (mobileEntry) mobileEntry.hidden = true;
+  };
+
+  if (/Windows/i.test(ua)) {
+    setDownload({
+      href: '/download/Clipbridge_0.2.1_x64-setup.exe',
+      labels: ['Windows용 받기', 'Clipbridge for Windows', 'Windows용 앱 다운로드'],
+      status: 'Windows 공개 베타',
+      details: 'Windows 10/11 64비트 · 베타 0.2.1',
+      help: '현재 베타 앱은 개발자 서명이 없습니다. 처음 실행할 때 Windows의 보안 안내가 표시될 수 있습니다.'
+    });
+    return;
+  }
+
+  if (/Macintosh|Mac OS X/i.test(ua)) {
+    setDownload({
+      href: '/download/Clipbridge.app.tar.gz',
+      labels: ['macOS용 받기', 'Clipbridge for macOS', 'macOS용 앱 다운로드'],
+      status: 'macOS 공개 베타',
+      details: 'Apple Silicon · 베타 0.2.1',
+      help: '현재 베타 앱은 개발자 서명이 없습니다. 처음 실행할 때 macOS의 보안 안내가 표시될 수 있습니다.'
+    });
+    return;
+  }
+
+  downloads.forEach((link) => { link.hidden = true; });
+  if (availability) availability.textContent = '이 운영체제는 아직 준비 중입니다';
+  if (meta) meta.hidden = true;
+  if (note) note.textContent = '현재 Clipbridge 데스크톱 앱은 Windows와 macOS를 지원합니다.';
+})();

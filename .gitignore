@@ -8,3 +8,6 @@ Clipbridge-site.zip
 *.log
 .DS_Store
 src/renderer.bundle.js
+
+# Local Netlify folder
+.netlify

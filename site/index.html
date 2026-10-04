@@ -8,6 +8,7 @@
     <title>Clipbridge — 복사한 문장을 다음 컴퓨터로</title>
     <link rel="icon" href="assets/icon.png" />
     <link rel="stylesheet" href="styles.css" />
+    <script src="platform.js" defer></script>
   </head>
   <body>
     <header class="nav wrap">
@@ -19,22 +20,22 @@
         <a href="#how">작동 방식</a>
         <a href="#privacy">개인정보</a>
         <a class="nav-mobile" href="app/">휴대폰에서 열기</a>
-        <a class="nav-download" href="/download/Clipbridge.app.tar.gz" download>macOS용 받기</a>
+        <a class="nav-download platform-download" href="/download/Clipbridge.app.tar.gz" download>macOS용 받기</a>
       </nav>
     </header>
 
     <main>
       <section class="hero wrap">
         <div class="hero-copy">
-          <p class="availability"><span></span> macOS 공개 베타</p>
+          <p class="availability"><span></span> <span id="platform-availability">macOS 공개 베타</span></p>
           <h1><span>여기서 복사하고,</span><span>저기서 붙여넣으세요.</span></h1>
           <p class="lede">같은 Google 계정으로 로그인한 컴퓨터끼리 텍스트 클립보드를 실시간으로 이어줍니다. 파일을 만들거나 메신저를 열 필요가 없습니다.</p>
           <div class="actions">
-            <a class="primary" href="/download/Clipbridge.app.tar.gz" download>Clipbridge for macOS</a>
+            <a class="primary platform-download" href="/download/Clipbridge.app.tar.gz" download>Clipbridge for macOS</a>
             <a class="mobile-entry" href="app/">휴대폰에서 받기</a>
-            <span>Apple Silicon · 베타 0.1.0</span>
+            <span id="platform-meta">Apple Silicon · 베타 0.2.1</span>
           </div>
-          <p class="unsigned-note">현재 베타 앱은 개발자 서명이 없습니다. 처음 실행할 때 macOS의 보안 안내가 표시될 수 있습니다.</p>
+          <p class="unsigned-note" id="platform-note">현재 베타 앱은 개발자 서명이 없습니다. 처음 실행할 때 macOS의 보안 안내가 표시될 수 있습니다.</p>
         </div>
 
         <div class="handoff" aria-label="두 컴퓨터 사이에서 클립보드가 전달되는 모습">
@@ -76,7 +77,7 @@
 
       <section class="final-cta wrap">
         <p>복사와 붙여넣기 사이에 있던 한 단계를 없애세요.</p>
-        <a class="primary" href="/download/Clipbridge.app.tar.gz" download>macOS용 앱 다운로드</a>
+        <a class="primary platform-download" href="/download/Clipbridge.app.tar.gz" download>macOS용 앱 다운로드</a>
       </section>
     </main>
 

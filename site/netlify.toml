@@ -32,3 +32,15 @@
   [headers.values]
     Content-Disposition = "attachment; filename=Clipbridge.app.tar.gz"
     Content-Type = "application/gzip"
+
+[[redirects]]
+  from = "/download/Clipbridge_0.2.1_x64-setup.exe"
+  to = "https://pub-c5de4dfd2478442c82d1dcff170e7085.r2.dev/Clipbridge_0.2.1_x64-setup.exe"
+  status = 200
+  force = true
+
+[[headers]]
+  for = "/download/Clipbridge_0.2.1_x64-setup.exe"
+  [headers.values]
+    Content-Disposition = "attachment; filename=Clipbridge_0.2.1_x64-setup.exe"
+    Content-Type = "application/vnd.microsoft.portable-executable"

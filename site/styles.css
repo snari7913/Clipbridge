@@ -12,6 +12,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html { scroll-behavior: smooth; }
 body { margin: 0; min-width: 300px; background: var(--paper); }
 a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 4px; }
@@ -25,7 +26,7 @@ nav a { text-decoration: none; }
 .nav-download { border-bottom: 2px solid var(--teal); padding-block: 8px 6px; font-weight: 500; }
 .hero { min-height: 640px; display: grid; grid-template-columns: minmax(560px, 1fr) minmax(460px, .9fr); gap: 54px; align-items: center; padding-block: 68px 84px; }
 .availability { display: flex; align-items: center; gap: 9px; margin: 0 0 25px; font-size: 13px; color: var(--muted); }
-.availability span { width: 9px; height: 9px; border-radius: 50%; background: var(--teal); box-shadow: 0 0 0 5px rgba(35,181,165,.13); }
+.availability > span:first-child { flex: 0 0 auto; width: 9px; height: 9px; border-radius: 50%; background: var(--teal); box-shadow: 0 0 0 5px rgba(35,181,165,.13); }
 h1 { max-width: 640px; margin: 0; font-size: clamp(44px, 4.1vw, 54px); line-height: 1.08; letter-spacing: -.05em; font-weight: 450; }
 h1 span { display: block; white-space: nowrap; }
 .lede { max-width: 610px; margin: 30px 0 0; color: var(--muted); font-size: 17px; line-height: 1.75; word-break: keep-all; }
