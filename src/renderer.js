@@ -13,7 +13,17 @@ const clipBridge = {
     supabasePublishableKey: 'sb_publishable_PyeNPMJ28i0t-8iBhcvTAQ_T1Hgin5K',
   }),
   openAuthBrowser: async (url) => {
-    try { await openUrl(url); return { ok: true }; } catch { return { ok: false }; }
+    try {
+      await invoke('open_auth_browser', { url });
+      return { ok: true };
+    } catch (nativeError) {
+      try {
+        await openUrl(url);
+        return { ok: true };
+      } catch (pluginError) {
+        return { ok: false, error: String(nativeError || pluginError) };
+      }
+    }
   },
   onAuthCallback: (callback) => {
     getCurrent().then((urls) => urls?.forEach(callback)).catch(() => {});
@@ -282,7 +292,7 @@ $('#googleLoginButton').addEventListener('click', async () => {
   }
   const result = await clipBridge.openAuthBrowser(data.url);
   if (!result.ok) {
-    showMessage('브라우저를 열지 못했습니다.', true);
+    showMessage(`브라우저를 열지 못했습니다: ${result.error || '기본 브라우저 설정을 확인하세요.'}`, true);
     $('#googleLoginButton').disabled = false;
   }
 });

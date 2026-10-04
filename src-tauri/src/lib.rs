@@ -12,6 +12,7 @@ use std::{
     time::Duration,
 };
 use tauri::{AppHandle, Emitter, Manager, State};
+use tauri_plugin_opener::OpenerExt;
 
 struct AppState {
     sync_enabled: Arc<AtomicBool>,
@@ -113,6 +114,18 @@ fn log_event(event: String, details: Value, state: State<'_, AppState>) -> Value
     serde_json::json!({ "ok": true })
 }
 
+#[tauri::command]
+fn open_auth_browser(app: AppHandle, url: String) -> Result<(), String> {
+    const AUTH_ORIGIN: &str = "https://mlhnaizofrknrydaxpuo.supabase.co/auth/v1/authorize";
+    if url != AUTH_ORIGIN && !url.starts_with(&format!("{AUTH_ORIGIN}?")) {
+        return Err("허용되지 않은 로그인 주소입니다.".into());
+    }
+
+    app.opener()
+        .open_url(url, None::<&str>)
+        .map_err(|error| error.to_string())
+}
+
 fn start_clipboard_monitor(
     app: AppHandle,
     enabled: Arc<AtomicBool>,
@@ -179,6 +192,11 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(move |app| {
+            #[cfg(windows)]
+            {
+                use tauri_plugin_deep_link::DeepLinkExt;
+                app.deep_link().register_all()?;
+            }
             let data_dir = app.path().app_data_dir()?;
             fs::create_dir_all(&data_dir)?;
             app.manage(AppState {
@@ -203,7 +221,8 @@ pub fn run() {
             get_device_info,
             set_sync,
             apply_remote_text,
-            log_event
+            log_event,
+            open_auth_browser
         ])
         .run(tauri::generate_context!())
         .expect("failed to run Clipbridge");
