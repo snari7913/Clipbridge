@@ -1,11 +1,11 @@
 {
-  "version": "0.2.1",
+  "version": "0.2.2",
   "notes": "앱 안에서 새 버전을 확인하고 바로 설치할 수 있습니다.",
-  "pub_date": "2026-10-04T17:32:00+09:00",
+  "pub_date": "2026-10-04T18:50:00+09:00",
   "platforms": {
     "darwin-aarch64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSY05GaTdzY0ZmcjBwZytmcDhsaDMzYzE0TTAzQWtOQXRvUFZKektjVDNUUDZIMU4wVU5iZTFPYnN5ckd1RWdISmptejcxbnZBWlFUOXEwbFFFS2hvQTdCY1N4NXNHS0FnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzkxMTAyNzQ4CWZpbGU6Q2xpcGJyaWRnZS5hcHAudGFyLmd6CXZlcnNpb246MC4yLjEKdmFPdi9qUWtwVmczSUdSR1VTQWpsa2xZaGFuZVhIOFFERVFHa2o5SXVUYThYWWQzRXdUdzlvMDZaOFBHUllZMngyVkZlNUtwZE5uUkRKR3JwcG5pRHc9PQo=",
-      "url": "https://pub-c5de4dfd2478442c82d1dcff170e7085.r2.dev/Clipbridge-0.2.1-darwin-aarch64.app.tar.gz"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSY05GaTdzY0ZmcnhuWWNsZXFqeXlJWTBMR3RFdytRSGg2dm81bFpUTTJPYTBHZGpIeklHTmZFME5NRVhFQlVQZHhTc1lOQ3JLdDdTUHhoKzBkZ2hldWI3NmJiMUVqYkFrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzkxMTA3MzMzCWZpbGU6Q2xpcGJyaWRnZS5hcHAudGFyLmd6CXZlcnNpb246MC4yLjIKUE5NOU9GcFlYVlh6aDFCblJqMWlKMkdLbUpTdlJodTVJSVozQ2c3ajg3U2VITHdjdnBFZ3gzMGpzTTRveTZBWlBWR1Nja2NMKzNNOU5IaW9zZVVoQnc9PQo=",
+      "url": "https://pub-c5de4dfd2478442c82d1dcff170e7085.r2.dev/Clipbridge-0.2.2-darwin-aarch64.app.tar.gz"
     }
   }
 }
