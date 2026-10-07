@@ -2,8 +2,9 @@
   const ua = navigator.userAgent || '';
   const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(ua)
     || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const showDesktopPage = new URLSearchParams(window.location.search).has('desktop');
 
-  if (isMobile) {
+  if (isMobile && !showDesktopPage) {
     window.location.replace(new URL('app/', window.location.href));
     return;
   }
