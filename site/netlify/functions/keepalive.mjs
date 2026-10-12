@@ -7,6 +7,7 @@ const json = (body, status = 200) =>
     headers: {
       'content-type': 'application/json; charset=utf-8',
       'cache-control': 'no-store, no-cache, must-revalidate',
+      'x-content-type-options': 'nosniff',
     },
   });
 
@@ -35,4 +36,13 @@ export default async (request) => {
   } catch {
     return json({ ok: false, database: 'unavailable' }, 503);
   }
+};
+
+export const config = {
+  path: '/api/keepalive',
+  rateLimit: {
+    windowLimit: 12,
+    windowSize: 60,
+    aggregateBy: ['ip', 'domain'],
+  },
 };

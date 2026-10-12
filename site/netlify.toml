@@ -7,10 +7,15 @@
 [[headers]]
   for = "/*"
   [headers.values]
+    Content-Security-Policy = "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://*.googleusercontent.com; font-src 'self' data:; connect-src 'self' https://mlhnaizofrknrydaxpuo.supabase.co wss://mlhnaizofrknrydaxpuo.supabase.co; manifest-src 'self'; worker-src 'self'; upgrade-insecure-requests"
+    Strict-Transport-Security = "max-age=31536000; includeSubDomains"
     X-Content-Type-Options = "nosniff"
     X-Frame-Options = "DENY"
+    X-Permitted-Cross-Domain-Policies = "none"
     Referrer-Policy = "strict-origin-when-cross-origin"
     Permissions-Policy = "camera=(), microphone=(), geolocation=()"
+    Cross-Origin-Opener-Policy = "same-origin"
+    Cross-Origin-Resource-Policy = "same-origin"
 
 [[headers]]
   for = "/downloads/*.dmg"
@@ -23,12 +28,6 @@
   [headers.values]
     Content-Type = "application/json; charset=utf-8"
     Cache-Control = "no-cache, no-store, must-revalidate"
-
-[[redirects]]
-  from = "/api/keepalive"
-  to = "/.netlify/functions/keepalive"
-  status = 200
-  force = true
 
 [[redirects]]
   from = "/download/Clipbridge-0.2.2-darwin-aarch64.app.tar.gz"
