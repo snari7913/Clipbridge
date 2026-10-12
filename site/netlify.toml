@@ -1,6 +1,9 @@
 [build]
   publish = "."
 
+[functions]
+  directory = "netlify/functions"
+
 [[headers]]
   for = "/*"
   [headers.values]
@@ -20,6 +23,12 @@
   [headers.values]
     Content-Type = "application/json; charset=utf-8"
     Cache-Control = "no-cache, no-store, must-revalidate"
+
+[[redirects]]
+  from = "/api/keepalive"
+  to = "/.netlify/functions/keepalive"
+  status = 200
+  force = true
 
 [[redirects]]
   from = "/download/Clipbridge-0.2.2-darwin-aarch64.app.tar.gz"
