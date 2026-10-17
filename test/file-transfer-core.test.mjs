@@ -5,6 +5,7 @@ import {
   PART_SIZE_BYTES,
   validateFile,
   validateParts,
+  finishMultipart,
 } from '../site/netlify/functions/file-transfer-core.mjs';
 
 test('accepts a 2 GiB file and creates 32 chunks', () => {
@@ -26,4 +27,24 @@ test('requires ordered etags for every uploaded chunk', () => {
     { PartNumber: 2, ETag: '"second"' },
   ]);
   assert.throws(() => validateParts([{ partNumber: 2, etag: 'x' }], 1), /invalid_parts/);
+});
+
+test('checks the actual stored file size before marking a transfer ready', async () => {
+  const client = { send: async (command) => command.constructor.name === 'HeadObjectCommand' ? { ContentLength: 5 } : {} };
+  await assert.rejects(finishMultipart({ client, bucket: 'test', objectKey: 'file', uploadId: 'upload', parts: [], expectedSize: 10 }), /file_size_mismatch/);
+});
+
+test('completion can recover when the previous successful response was lost', async () => {
+  const client = { send: async (command) => {
+    if (command.constructor.name === 'CompleteMultipartUploadCommand') {
+      throw Object.assign(new Error('already completed'), { name: 'NoSuchUpload' });
+    }
+    return { ContentLength: 10 };
+  } };
+  await finishMultipart({ client, bucket: 'test', objectKey: 'file', uploadId: 'upload', parts: [], expectedSize: 10 });
+});
+
+test('completion does not swallow storage failures', async () => {
+  const client = { send: async () => { throw new Error('AccessDenied'); } };
+  await assert.rejects(finishMultipart({ client, bucket: 'test', objectKey: 'file', uploadId: 'upload', parts: [], expectedSize: 10 }), /AccessDenied/);
 });

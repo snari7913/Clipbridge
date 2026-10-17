@@ -93,6 +93,8 @@ const statusFor = (code) => ({
   invalid_mime_type: 400,
   invalid_file_size: 400,
   invalid_parts: 400,
+  invalid_request: 400,
+  file_size_mismatch: 409,
   transfer_not_found: 404,
   transfer_not_ready: 409,
   transfer_expired: 410,
@@ -105,7 +107,12 @@ export default async (request) => {
     const token = bearer(request);
     const user = await authenticatedUser(token);
     await requirePro(token);
-    const body = await request.json();
+    const raw = await request.text();
+    if (raw.length > 32_768) throw new Error('invalid_request');
+    let body;
+    try { body = JSON.parse(raw); } catch { throw new Error('invalid_request'); }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error('invalid_request');
+    if (body.action !== 'initiate' && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.transferId || '')) throw new Error('invalid_request');
     const config = requiredR2Config();
     const client = createR2Client(config);
 
@@ -135,12 +142,14 @@ export default async (request) => {
 
     if (body.action === 'complete') {
       const transfer = await getTransfer(token, body.transferId);
+      if (Date.parse(transfer.expires_at) <= Date.now()) throw new Error('transfer_expired');
+      if (transfer.status === 'ready') return json({ ok: true, transfer });
       if (transfer.status !== 'uploading') throw new Error('transfer_not_ready');
       const expectedCount = Math.ceil(Number(transfer.size_bytes) / PART_SIZE_BYTES);
       const parts = validateParts(body.parts, expectedCount);
       if (typeof body.uploadId !== 'string' || !body.uploadId || body.uploadId.length > 1024) throw new Error('invalid_parts');
       await finishMultipart({
-        client, bucket: config.bucket, objectKey: transfer.object_key, uploadId: body.uploadId, parts,
+        client, bucket: config.bucket, objectKey: transfer.object_key, uploadId: body.uploadId, parts, expectedSize: Number(transfer.size_bytes),
       });
       const completedAt = new Date().toISOString();
       await updateTransfer(token, transfer.id, { status: 'ready', completed_at: completedAt });

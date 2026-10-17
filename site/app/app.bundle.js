@@ -7905,6 +7905,16 @@ Option 2: Install and provide the "ws" package:
   var SUPABASE_KEY = "sb_publishable_PyeNPMJ28i0t-8iBhcvTAQ_T1Hgin5K";
   var $ = (selector) => document.querySelector(selector);
   var state = { session: null, channel: null, deviceId: null, latest: null, latestFile: null, seenIds: /* @__PURE__ */ new Set() };
+  var channelGeneration = 0;
+  var reconnectTimer;
+  async function acknowledge(payload, copied) {
+    if (!state.channel) return;
+    await state.channel.send({
+      type: "broadcast",
+      event: "clipboard-ack",
+      payload: { id: payload.id, deviceId: state.deviceId, targetDeviceId: payload.deviceId, copied }
+    });
+  }
   var supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
     auth: { flowType: "pkce", persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
   });
@@ -7931,10 +7941,13 @@ Option 2: Install and provide the "ws" package:
   }
   async function copyLatest(automatic = false) {
     if (!state.latest) return false;
+    const latest = state.latest;
     try {
-      await navigator.clipboard.writeText(state.latest.text);
+      await navigator.clipboard.writeText(latest.text);
       $("#copyAction").textContent = automatic ? "\uD074\uB9BD\uBCF4\uB4DC\uC5D0 \uBC14\uB85C \uBCF5\uC0AC\uB410\uC5B4\uC694" : "\uBCF5\uC0AC\uB410\uC5B4\uC694";
       $("#receiverTitle").textContent = "\uD074\uB9BD\uBCF4\uB4DC \uBCF5\uC0AC \uC644\uB8CC";
+      await acknowledge(latest, true).catch(() => {
+      });
       return true;
     } catch {
       $("#copyAction").textContent = "\uC774 \uCE74\uB4DC\uB97C \uB204\uB974\uBA74 \uBCF5\uC0AC\uB3FC\uC694";
@@ -7943,20 +7956,18 @@ Option 2: Install and provide the "ws" package:
     }
   }
   async function receiveClipboard(payload) {
-    if (!payload?.id || payload.deviceId === state.deviceId || state.seenIds.has(payload.id)) return;
+    if (!payload?.id || typeof payload.text !== "string" || !payload.text || new TextEncoder().encode(payload.text).length > 1e6 || payload.deviceId === state.deviceId) return;
     if (payload.targetDeviceId && payload.targetDeviceId !== state.deviceId) return;
+    if (state.seenIds.has(payload.id)) return;
     state.seenIds.add(payload.id);
+    if (state.seenIds.size > 2e3) state.seenIds.delete(state.seenIds.values().next().value);
     state.latest = payload;
     $("#receivedText").textContent = payload.text;
     $("#copyCard").disabled = false;
     $("#copyCard").classList.remove("empty");
     $("#copyAction").textContent = "\uD074\uB9BD\uBCF4\uB4DC\uB85C \uC62E\uAE30\uB294 \uC911\u2026";
-    await copyLatest(true);
-    await state.channel.send({
-      type: "broadcast",
-      event: "clipboard-ack",
-      payload: { id: payload.id, deviceId: state.deviceId, targetDeviceId: payload.deviceId }
-    });
+    const copied = await copyLatest(true);
+    if (!copied) await acknowledge(payload, false);
   }
   function formatBytes(bytes) {
     if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(2)} GB`;
@@ -7973,14 +7984,21 @@ Option 2: Install and provide the "ws" package:
     $("#receiverTitle").textContent = "\uC0C8 \uD30C\uC77C \uB3C4\uCC29";
   }
   async function openChannel(session) {
-    if (state.channel) await supabase.removeChannel(state.channel);
+    const generation = ++channelGeneration;
+    clearTimeout(reconnectTimer);
+    const previous = state.channel;
+    state.channel = null;
+    if (previous) await supabase.removeChannel(previous);
     await supabase.realtime.setAuth(session.access_token);
-    state.channel = supabase.channel(`account:${session.user.id}`, {
+    if (generation !== channelGeneration || !state.session) return;
+    const channel = supabase.channel(`account:${session.user.id}`, {
       config: { private: true, broadcast: { self: false }, presence: { key: state.deviceId } }
     });
-    state.channel.on("broadcast", { event: "clipboard" }, ({ payload }) => receiveClipboard(payload)).on("broadcast", { event: "file-ready" }, ({ payload }) => receiveFile(payload)).on("presence", { event: "sync" }, updatePeers).subscribe(async (status, error) => {
+    state.channel = channel;
+    channel.on("broadcast", { event: "clipboard" }, ({ payload }) => receiveClipboard(payload)).on("broadcast", { event: "file-ready" }, ({ payload }) => receiveFile(payload)).on("presence", { event: "sync" }, updatePeers).subscribe(async (status, error) => {
+      if (generation !== channelGeneration) return;
       if (status === "SUBSCRIBED") {
-        await state.channel.track({
+        await channel.track({
           deviceId: state.deviceId,
           deviceName: mobilePlatform() === "ios" ? "iPhone" : "\uD734\uB300\uD3F0",
           model: mobilePlatform() === "ios" ? "iPhone" : "Android",
@@ -7992,9 +8010,16 @@ Option 2: Install and provide the "ws" package:
         });
         setPill("\uC218\uC2E0 \uC900\uBE44\uB428", true);
         $("#receiverTitle").textContent = "\uD074\uB9BD\uBCF4\uB4DC \uAE30\uB2E4\uB9AC\uB294 \uC911";
-      } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+        updatePeers();
+        const { data: transfers } = await supabase.from("file_transfers").select("id,file_name,mime_type,size_bytes,expires_at").eq("status", "ready").gt("expires_at", (/* @__PURE__ */ new Date()).toISOString()).order("created_at", { ascending: false }).limit(1);
+        if (generation === channelGeneration && transfers?.[0]) receiveFile({ transfer: transfers[0] });
+      } else if (["CHANNEL_ERROR", "TIMED_OUT", "CLOSED"].includes(status)) {
         setPill("\uC5F0\uACB0 \uC2E4\uD328");
         $("#peerStatus").textContent = error?.message || "\uC7A0\uC2DC \uD6C4 \uB2E4\uC2DC \uC5F4\uC5B4\uC8FC\uC138\uC694.";
+        clearTimeout(reconnectTimer);
+        reconnectTimer = setTimeout(() => {
+          if (state.session) openChannel(state.session).catch(() => setPill("\uC5F0\uACB0 \uC2E4\uD328"));
+        }, 3e3);
       }
     });
   }
@@ -8023,13 +8048,16 @@ Option 2: Install and provide the "ws" package:
     if (!state.latestFile || !state.session) return;
     $("#mobileFileAction").textContent = "\uC900\uBE44 \uC911\u2026";
     try {
+      const { data, error } = await supabase.auth.getSession();
+      if (error || !data.session) throw new Error("\uB85C\uADF8\uC778\uC774 \uD544\uC694\uD569\uB2C8\uB2E4.");
       const response = await fetch("/api/files", {
         method: "POST",
         headers: {
-          authorization: `Bearer ${state.session.access_token}`,
+          authorization: `Bearer ${data.session.access_token}`,
           "content-type": "application/json"
         },
-        body: JSON.stringify({ action: "download", transferId: state.latestFile.id })
+        body: JSON.stringify({ action: "download", transferId: state.latestFile.id }),
+        signal: AbortSignal.timeout(2e4)
       });
       const result = await response.json();
       if (!response.ok || !result.url) throw new Error(result.error || "download_failed");
@@ -8040,18 +8068,43 @@ Option 2: Install and provide the "ws" package:
     }
   });
   $("#logoutButton").addEventListener("click", async () => {
+    state.session = null;
+    ++channelGeneration;
+    clearTimeout(reconnectTimer);
     if (state.channel) await supabase.removeChannel(state.channel);
     await supabase.auth.signOut();
     location.reload();
   });
   async function initialize() {
     state.deviceId = getDeviceId();
+    supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "TOKEN_REFRESHED" && session) {
+        state.session = session;
+        setTimeout(() => supabase.realtime.setAuth(session.access_token).catch(() => {
+        }), 0);
+      }
+      if (event === "SIGNED_OUT") {
+        state.session = null;
+        ++channelGeneration;
+        clearTimeout(reconnectTimer);
+        if (state.channel) supabase.removeChannel(state.channel).catch(() => {
+        });
+        state.channel = null;
+        state.latest = null;
+        state.latestFile = null;
+        $("#receiverView").classList.add("hidden");
+        $("#loginView").classList.remove("hidden");
+      }
+    });
     const { data, error } = await supabase.auth.getSession();
     if (error) throw error;
     if (data.session) await showSignedIn(data.session);
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {
     });
   }
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && state.session) openChannel(state.session).catch(() => setPill("\uC5F0\uACB0 \uC2E4\uD328"));
+  });
   initialize().catch((error) => {
     $("#loginMessage").textContent = `Clipbridge\uB97C \uC2DC\uC791\uD558\uC9C0 \uBABB\uD588\uC5B4\uC694: ${error.message}`;
   });

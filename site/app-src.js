@@ -4,6 +4,16 @@ const SUPABASE_URL = 'https://mlhnaizofrknrydaxpuo.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_PyeNPMJ28i0t-8iBhcvTAQ_T1Hgin5K';
 const $ = (selector) => document.querySelector(selector);
 const state = { session: null, channel: null, deviceId: null, latest: null, latestFile: null, seenIds: new Set() };
+let channelGeneration = 0;
+let reconnectTimer;
+
+async function acknowledge(payload, copied) {
+  if (!state.channel) return;
+  await state.channel.send({
+    type: 'broadcast', event: 'clipboard-ack',
+    payload: { id: payload.id, deviceId: state.deviceId, targetDeviceId: payload.deviceId, copied },
+  });
+}
 const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
 });
@@ -35,10 +45,12 @@ function updatePeers() {
 
 async function copyLatest(automatic = false) {
   if (!state.latest) return false;
+  const latest = state.latest;
   try {
-    await navigator.clipboard.writeText(state.latest.text);
+    await navigator.clipboard.writeText(latest.text);
     $('#copyAction').textContent = automatic ? '클립보드에 바로 복사됐어요' : '복사됐어요';
     $('#receiverTitle').textContent = '클립보드 복사 완료';
+    await acknowledge(latest, true).catch(() => {});
     return true;
   } catch {
     $('#copyAction').textContent = '이 카드를 누르면 복사돼요';
@@ -48,19 +60,18 @@ async function copyLatest(automatic = false) {
 }
 
 async function receiveClipboard(payload) {
-  if (!payload?.id || payload.deviceId === state.deviceId || state.seenIds.has(payload.id)) return;
+  if (!payload?.id || typeof payload.text !== 'string' || !payload.text || new TextEncoder().encode(payload.text).length > 1_000_000 || payload.deviceId === state.deviceId) return;
   if (payload.targetDeviceId && payload.targetDeviceId !== state.deviceId) return;
+  if (state.seenIds.has(payload.id)) return;
   state.seenIds.add(payload.id);
+  if (state.seenIds.size > 2000) state.seenIds.delete(state.seenIds.values().next().value);
   state.latest = payload;
   $('#receivedText').textContent = payload.text;
   $('#copyCard').disabled = false;
   $('#copyCard').classList.remove('empty');
   $('#copyAction').textContent = '클립보드로 옮기는 중…';
-  await copyLatest(true);
-  await state.channel.send({
-    type: 'broadcast', event: 'clipboard-ack',
-    payload: { id: payload.id, deviceId: state.deviceId, targetDeviceId: payload.deviceId },
-  });
+  const copied = await copyLatest(true);
+  if (!copied) await acknowledge(payload, false);
 }
 
 function formatBytes(bytes) {
@@ -80,18 +91,25 @@ function receiveFile(payload) {
 }
 
 async function openChannel(session) {
-  if (state.channel) await supabase.removeChannel(state.channel);
+  const generation = ++channelGeneration;
+  clearTimeout(reconnectTimer);
+  const previous = state.channel;
+  state.channel = null;
+  if (previous) await supabase.removeChannel(previous);
   await supabase.realtime.setAuth(session.access_token);
-  state.channel = supabase.channel(`account:${session.user.id}`, {
+  if (generation !== channelGeneration || !state.session) return;
+  const channel = supabase.channel(`account:${session.user.id}`, {
     config: { private: true, broadcast: { self: false }, presence: { key: state.deviceId } },
   });
-  state.channel
+  state.channel = channel;
+  channel
     .on('broadcast', { event: 'clipboard' }, ({ payload }) => receiveClipboard(payload))
     .on('broadcast', { event: 'file-ready' }, ({ payload }) => receiveFile(payload))
     .on('presence', { event: 'sync' }, updatePeers)
     .subscribe(async (status, error) => {
+      if (generation !== channelGeneration) return;
       if (status === 'SUBSCRIBED') {
-        await state.channel.track({
+        await channel.track({
           deviceId: state.deviceId,
           deviceName: mobilePlatform() === 'ios' ? 'iPhone' : '휴대폰',
           model: mobilePlatform() === 'ios' ? 'iPhone' : 'Android',
@@ -103,9 +121,19 @@ async function openChannel(session) {
         });
         setPill('수신 준비됨', true);
         $('#receiverTitle').textContent = '클립보드 기다리는 중';
-      } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+        updatePeers();
+        const { data: transfers } = await supabase.from('file_transfers')
+          .select('id,file_name,mime_type,size_bytes,expires_at')
+          .eq('status', 'ready').gt('expires_at', new Date().toISOString())
+          .order('created_at', { ascending: false }).limit(1);
+        if (generation === channelGeneration && transfers?.[0]) receiveFile({ transfer: transfers[0] });
+      } else if (['CHANNEL_ERROR', 'TIMED_OUT', 'CLOSED'].includes(status)) {
         setPill('연결 실패');
         $('#peerStatus').textContent = error?.message || '잠시 후 다시 열어주세요.';
+        clearTimeout(reconnectTimer);
+        reconnectTimer = setTimeout(() => {
+          if (state.session) openChannel(state.session).catch(() => setPill('연결 실패'));
+        }, 3000);
       }
     });
 }
@@ -137,13 +165,16 @@ $('#fileCard').addEventListener('click', async () => {
   if (!state.latestFile || !state.session) return;
   $('#mobileFileAction').textContent = '준비 중…';
   try {
+    const { data, error } = await supabase.auth.getSession();
+    if (error || !data.session) throw new Error('로그인이 필요합니다.');
     const response = await fetch('/api/files', {
       method: 'POST',
       headers: {
-        authorization: `Bearer ${state.session.access_token}`,
+        authorization: `Bearer ${data.session.access_token}`,
         'content-type': 'application/json',
       },
       body: JSON.stringify({ action: 'download', transferId: state.latestFile.id }),
+      signal: AbortSignal.timeout(20_000),
     });
     const result = await response.json();
     if (!response.ok || !result.url) throw new Error(result.error || 'download_failed');
@@ -154,6 +185,9 @@ $('#fileCard').addEventListener('click', async () => {
   }
 });
 $('#logoutButton').addEventListener('click', async () => {
+  state.session = null;
+  ++channelGeneration;
+  clearTimeout(reconnectTimer);
   if (state.channel) await supabase.removeChannel(state.channel);
   await supabase.auth.signOut();
   location.reload();
@@ -161,11 +195,32 @@ $('#logoutButton').addEventListener('click', async () => {
 
 async function initialize() {
   state.deviceId = getDeviceId();
+  supabase.auth.onAuthStateChange((event, session) => {
+    if (event === 'TOKEN_REFRESHED' && session) {
+      state.session = session;
+      setTimeout(() => supabase.realtime.setAuth(session.access_token).catch(() => {}), 0);
+    }
+    if (event === 'SIGNED_OUT') {
+      state.session = null;
+      ++channelGeneration;
+      clearTimeout(reconnectTimer);
+      if (state.channel) supabase.removeChannel(state.channel).catch(() => {});
+      state.channel = null;
+      state.latest = null;
+      state.latestFile = null;
+      $('#receiverView').classList.add('hidden');
+      $('#loginView').classList.remove('hidden');
+    }
+  });
   const { data, error } = await supabase.auth.getSession();
   if (error) throw error;
   if (data.session) await showSignedIn(data.session);
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && state.session) openChannel(state.session).catch(() => setPill('연결 실패'));
+});
 
 initialize().catch((error) => {
   $('#loginMessage').textContent = `Clipbridge를 시작하지 못했어요: ${error.message}`;

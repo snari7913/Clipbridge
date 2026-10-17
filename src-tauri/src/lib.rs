@@ -19,6 +19,12 @@ struct AppState {
     sync_enabled: Arc<AtomicBool>,
     remote_text: Arc<Mutex<Option<String>>>,
     log_path: PathBuf,
+    access_token: Mutex<Option<String>>,
+}
+
+#[tauri::command]
+fn set_access_token(token: Option<String>, state: State<'_, AppState>) {
+    *state.access_token.lock().unwrap_or_else(|error| error.into_inner()) = token;
 }
 
 #[derive(Serialize)]
@@ -147,12 +153,14 @@ fn set_sync(enabled: bool, state: State<'_, AppState>) -> Value {
 
 #[tauri::command]
 fn apply_remote_text(text: String, state: State<'_, AppState>) -> Value {
-    if text.is_empty() || text.len() > 1_000_000 {
+    if !state.sync_enabled.load(Ordering::Relaxed) || text.is_empty() || text.len() > 1_000_000 {
         return serde_json::json!({ "ok": false });
     }
+    // Hold the suppression lock through the write so the monitor cannot echo it.
+    let mut remote = state.remote_text.lock().unwrap_or_else(|error| error.into_inner());
     match arboard::Clipboard::new().and_then(|mut clipboard| clipboard.set_text(text.clone())) {
         Ok(()) => {
-            *state.remote_text.lock().unwrap() = Some(text);
+            *remote = Some(text);
             serde_json::json!({ "ok": true })
         }
         Err(error) => serde_json::json!({ "ok": false, "error": error.to_string() }),
@@ -177,11 +185,15 @@ fn open_auth_browser(app: AppHandle, url: String) -> Result<(), String> {
         .map_err(|error| error.to_string())
 }
 
-async fn file_api(client: &reqwest::Client, token: &str, body: Value) -> Result<reqwest::Response, String> {
+async fn file_api(app: &AppHandle, client: &reqwest::Client, _token: &str, body: Value) -> Result<reqwest::Response, String> {
+    let token = app.state::<AppState>().access_token.lock()
+        .unwrap_or_else(|error| error.into_inner()).clone()
+        .ok_or_else(|| "로그인이 만료됐습니다. 다시 로그인하세요.".to_string())?;
     let response = client
         .post(FILE_API)
-        .bearer_auth(token)
+        .bearer_auth(&token)
         .json(&body)
+        .timeout(Duration::from_secs(30))
         .send()
         .await
         .map_err(|error| format!("파일 서버에 연결하지 못했습니다: {error}"))?;
@@ -221,10 +233,11 @@ async fn choose_and_upload_file(
         .to_string();
     let mime_type = mime_guess::from_path(&path).first_or_octet_stream().to_string();
     let client = reqwest::Client::builder()
+        .connect_timeout(Duration::from_secs(20))
         .timeout(Duration::from_secs(20 * 60))
         .build()
         .map_err(|error| error.to_string())?;
-    let initiate = file_api(&client, &access_token, serde_json::json!({
+    let initiate = file_api(&app, &client, &access_token, serde_json::json!({
         "action": "initiate",
         "fileName": file_name,
         "mimeType": mime_type,
@@ -232,11 +245,25 @@ async fn choose_and_upload_file(
         "senderDeviceId": sender_device_id,
     })).await?;
     let upload: InitiateResponse = initiate.json().await.map_err(|error| error.to_string())?;
+    if upload.part_size != 64 * 1024 * 1024
+        || upload.upload_parts.len() != size.div_ceil(upload.part_size as u64) as usize
+        || upload.upload_parts.iter().enumerate().any(|(index, target)| {
+            let valid_url = reqwest::Url::parse(&target.url).ok().is_some_and(|url| {
+                url.scheme() == "https" && url.host_str().unwrap_or_default().ends_with(".r2.cloudflarestorage.com")
+            });
+            target.part_number != index as u32 + 1 || !valid_url
+        })
+    {
+        return Err("파일 서버가 잘못된 업로드 정보를 반환했습니다.".into());
+    }
     let mut file = fs::File::open(&path).map_err(|error| error.to_string())?;
     let mut completed = Vec::with_capacity(upload.upload_parts.len());
     let mut uploaded_bytes = 0_u64;
 
     for target in &upload.upload_parts {
+        if app.state::<AppState>().access_token.lock().unwrap_or_else(|error| error.into_inner()).is_none() {
+            return Err("로그아웃하여 파일 전송을 중단했습니다.".into());
+        }
         let remaining = size.saturating_sub(uploaded_bytes);
         let chunk_size = remaining.min(upload.part_size as u64) as usize;
         let mut chunk = vec![0_u8; chunk_size];
@@ -244,7 +271,7 @@ async fn choose_and_upload_file(
         let mut last_error = String::new();
         let mut etag = None;
         for _ in 0..3 {
-            match client.put(&target.url).body(chunk.clone()).send().await {
+            match client.put(&target.url).timeout(Duration::from_secs(20 * 60)).body(chunk.clone()).send().await {
                 Ok(response) if response.status().is_success() => {
                     etag = response.headers().get("etag")
                         .and_then(|value| value.to_str().ok())
@@ -257,7 +284,7 @@ async fn choose_and_upload_file(
             }
         }
         let Some(etag) = etag else {
-            let _ = file_api(&client, &access_token, serde_json::json!({
+            let _ = file_api(&app, &client, &access_token, serde_json::json!({
                 "action": "abort", "transferId": upload.transfer.id, "uploadId": upload.upload_id,
             })).await;
             return Err(format!("파일 조각 {} 업로드 실패: {last_error}", target.part_number));
@@ -272,12 +299,19 @@ async fn choose_and_upload_file(
         }));
     }
 
-    file_api(&client, &access_token, serde_json::json!({
-        "action": "complete",
-        "transferId": upload.transfer.id,
-        "uploadId": upload.upload_id,
-        "parts": completed,
-    })).await?;
+    let mut completion_error = None;
+    for _ in 0..3 {
+        match file_api(&app, &client, &access_token, serde_json::json!({
+            "action": "complete",
+            "transferId": upload.transfer.id,
+            "uploadId": upload.upload_id,
+            "parts": completed,
+        })).await {
+            Ok(_) => { completion_error = None; break; }
+            Err(error) => completion_error = Some(error),
+        }
+    }
+    if let Some(error) = completion_error { return Err(error); }
     Ok(Some(FileTransferResult {
         id: upload.transfer.id,
         file_name: upload.transfer.file_name,
@@ -298,7 +332,7 @@ async fn download_transfer(
         .timeout(Duration::from_secs(20))
         .build()
         .map_err(|error| error.to_string())?;
-    let response = file_api(&client, &access_token, serde_json::json!({
+    let response = file_api(&app, &client, &access_token, serde_json::json!({
         "action": "download", "transferId": transfer_id,
     })).await?;
     let download: DownloadResponse = response.json().await.map_err(|error| error.to_string())?;
@@ -325,22 +359,25 @@ fn start_clipboard_monitor(
         let mut last_text = clipboard.get_text().unwrap_or_default();
         loop {
             thread::sleep(Duration::from_millis(350));
-            if !enabled.load(Ordering::Relaxed) {
-                continue;
-            }
             let Ok(text) = clipboard.get_text() else {
                 continue;
             };
+            if !enabled.load(Ordering::Relaxed) {
+                last_text = text;
+                *remote_text.lock().unwrap_or_else(|error| error.into_inner()) = None;
+                continue;
+            }
             if text.is_empty() || text == last_text {
                 continue;
             }
             last_text = text.clone();
-            let mut remote = remote_text.lock().unwrap();
+            let mut remote = remote_text.lock().unwrap_or_else(|error| error.into_inner());
             if remote.as_ref() == Some(&text) {
                 *remote = None;
                 continue;
             }
             drop(remote);
+            if text.len() > 1_000_000 { continue; }
             let _ = app.emit(
                 "clipboard-local-change",
                 ClipboardChange {
@@ -367,6 +404,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
             if let Some(window) = app.get_webview_window("main") {
+                let _ = window.unminimize();
                 let _ = window.show();
                 let _ = window.set_focus();
             }
@@ -387,6 +425,7 @@ pub fn run() {
                 sync_enabled: enabled_for_setup.clone(),
                 remote_text: remote_for_setup.clone(),
                 log_path: data_dir.join("clipbridge.log"),
+                access_token: Mutex::new(None),
             });
             start_clipboard_monitor(
                 app.handle().clone(),
@@ -396,13 +435,18 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
+            // Without a tray, hiding on Windows leaves no way to reopen the app.
+            #[cfg(target_os = "macos")]
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
                 let _ = window.hide();
             }
+            #[cfg(not(target_os = "macos"))]
+            let _ = (window, event);
         })
         .invoke_handler(tauri::generate_handler![
             get_device_info,
+            set_access_token,
             set_sync,
             apply_remote_text,
             log_event,
@@ -410,6 +454,18 @@ pub fn run() {
             choose_and_upload_file,
             download_transfer
         ])
-        .run(tauri::generate_context!())
-        .expect("failed to run Clipbridge");
+        .build(tauri::generate_context!())
+        .expect("failed to run Clipbridge")
+        .run(|app, event| {
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = event {
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.unminimize();
+                    let _ = window.show();
+                    let _ = window.set_focus();
+                }
+            }
+            #[cfg(not(target_os = "macos"))]
+            let _ = (app, event);
+        });
 }

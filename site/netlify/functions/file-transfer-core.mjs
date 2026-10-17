@@ -3,6 +3,7 @@ import {
   CompleteMultipartUploadCommand,
   CreateMultipartUploadCommand,
   GetObjectCommand,
+  HeadObjectCommand,
   S3Client,
   UploadPartCommand,
 } from '@aws-sdk/client-s3';
@@ -77,19 +78,26 @@ export async function beginMultipart({ client, bucket, objectKey, mimeType, part
       Key: objectKey,
       UploadId: result.UploadId,
       PartNumber: partNumber,
-    }), { expiresIn: 15 * 60 });
+    }), { expiresIn: 24 * 60 * 60 });
     return { partNumber, url };
   }));
   return { uploadId: result.UploadId, uploadParts };
 }
 
-export async function finishMultipart({ client, bucket, objectKey, uploadId, parts }) {
-  await client.send(new CompleteMultipartUploadCommand({
+export async function finishMultipart({ client, bucket, objectKey, uploadId, parts, expectedSize }) {
+  // A repeated completion after a lost HTTP response must also succeed.
+  try {
+    await client.send(new CompleteMultipartUploadCommand({
     Bucket: bucket,
     Key: objectKey,
     UploadId: uploadId,
     MultipartUpload: { Parts: parts },
-  }));
+    }));
+  } catch (error) {
+    if (error.name !== 'NoSuchUpload') throw error;
+  }
+  const object = await client.send(new HeadObjectCommand({ Bucket: bucket, Key: objectKey }));
+  if (Number(object.ContentLength) !== expectedSize) throw new Error('file_size_mismatch');
 }
 
 export async function cancelMultipart({ client, bucket, objectKey, uploadId }) {
