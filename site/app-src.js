@@ -1,4 +1,5 @@
 import { createClient } from '../node_modules/@supabase/supabase-js/dist/module/index.js';
+import { setupEmailLogin } from './email-login.js';
 
 const SUPABASE_URL = 'https://mlhnaizofrknrydaxpuo.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_PyeNPMJ28i0t-8iBhcvTAQ_T1Hgin5K';
@@ -195,6 +196,10 @@ $('#logoutButton').addEventListener('click', async () => {
 
 async function initialize() {
   state.deviceId = getDeviceId();
+  setupEmailLogin({ client: supabase, onSession: showSignedIn, showMessage: (text, isError = false) => {
+    $('#loginMessage').textContent = text;
+    $('#loginMessage').classList.toggle('is-error', isError);
+  } });
   supabase.auth.onAuthStateChange((event, session) => {
     if (event === 'TOKEN_REFRESHED' && session) {
       state.session = session;

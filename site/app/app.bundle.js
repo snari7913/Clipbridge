@@ -7900,6 +7900,108 @@ Option 2: Install and provide the "ws" package:
     console.warn(`\u26A0\uFE0F  Node.js 18 and below are deprecated and will no longer be supported in future versions of @supabase/supabase-js. Please upgrade to Node.js 20 or later. For more information, visit: https://github.com/orgs/supabase/discussions/37217`);
   }
 
+  // site/email-login.js
+  function authErrorMessage(error) {
+    if (["over_email_send_rate_limit", "over_request_rate_limit"].includes(error?.code) || error?.status === 429) return "\uC694\uCCAD\uC774 \uB9CE\uC544\uC694. \uC7A0\uC2DC \uD6C4 \uB2E4\uC2DC \uC2DC\uB3C4\uD558\uC138\uC694.";
+    if (error?.code === "email_provider_disabled") return "\uC774\uBA54\uC77C \uB85C\uADF8\uC778\uC774 \uC544\uC9C1 \uC900\uBE44\uB418\uC9C0 \uC54A\uC558\uC5B4\uC694. Google\uB85C \uB85C\uADF8\uC778\uD574\uC8FC\uC138\uC694.";
+    if (["otp_expired", "otp_disabled"].includes(error?.code)) return "\uC778\uC99D\uCF54\uB4DC\uAC00 \uB9CC\uB8CC\uB410\uAC70\uB098 \uC62C\uBC14\uB974\uC9C0 \uC54A\uC544\uC694. \uD655\uC778\uD558\uAC70\uB098 \uC0C8 \uCF54\uB4DC\uB97C \uBC1B\uC544\uC8FC\uC138\uC694.";
+    if (error?.code === "email_address_not_authorized") return "\uD604\uC7AC \uC774 \uC8FC\uC18C\uB85C \uC778\uC99D \uBA54\uC77C\uC744 \uBCF4\uB0BC \uC218 \uC5C6\uC5B4\uC694. Google \uB85C\uADF8\uC778\uC744 \uC774\uC6A9\uD574\uC8FC\uC138\uC694.";
+    if (error?.code === "signup_disabled") return "\uC0C8 \uACC4\uC815 \uAC00\uC785\uC774 \uC544\uC9C1 \uC5F4\uB9AC\uC9C0 \uC54A\uC558\uC5B4\uC694. \uAE30\uC874 \uACC4\uC815\uC73C\uB85C \uB85C\uADF8\uC778\uD574\uC8FC\uC138\uC694.";
+    return error?.message || "\uC5F0\uACB0\uD558\uC9C0 \uBABB\uD588\uC5B4\uC694. \uC778\uD130\uB137 \uC5F0\uACB0\uC744 \uD655\uC778\uD558\uACE0 \uB2E4\uC2DC \uC2DC\uB3C4\uD558\uC138\uC694.";
+  }
+  function setupEmailLogin({ client, onSession, showMessage, root = document }) {
+    const form = root.querySelector("#emailLoginForm");
+    const email = root.querySelector("#loginEmail");
+    const code = root.querySelector("#loginCode");
+    const codeField = root.querySelector("#codeField");
+    const submit = root.querySelector("#emailLoginButton");
+    const resend = root.querySelector("#resendCodeButton");
+    const change = root.querySelector("#changeEmailButton");
+    const actions = root.querySelector("#emailCodeActions");
+    let sentTo = "";
+    let busy = false;
+    let resendAfter = 0;
+    let timer;
+    function updateCooldown() {
+      const seconds = Math.max(0, Math.ceil((resendAfter - Date.now()) / 1e3));
+      resend.disabled = busy || seconds > 0;
+      resend.textContent = seconds ? `${seconds}\uCD08 \uD6C4 \uB2E4\uC2DC \uBCF4\uB0B4\uAE30` : "\uCF54\uB4DC \uB2E4\uC2DC \uBCF4\uB0B4\uAE30";
+      if (!seconds) clearInterval(timer);
+    }
+    function setBusy(value) {
+      busy = value;
+      submit.disabled = value;
+      change.disabled = value;
+      submit.textContent = value ? sentTo ? "\uD655\uC778\uD558\uB294 \uC911\u2026" : "\uBCF4\uB0B4\uB294 \uC911\u2026" : sentTo ? "\uB85C\uADF8\uC778" : "\uC778\uC99D\uCF54\uB4DC \uBC1B\uAE30";
+      updateCooldown();
+    }
+    async function sendCode() {
+      const address = email.value.trim();
+      const { error } = await client.auth.signInWithOtp({ email: address, options: { shouldCreateUser: true } });
+      if (error) throw error;
+      sentTo = address;
+      email.readOnly = true;
+      code.required = true;
+      codeField.classList.remove("hidden");
+      actions.classList.remove("hidden");
+      code.value = "";
+      resendAfter = Date.now() + 6e4;
+      clearInterval(timer);
+      timer = setInterval(updateCooldown, 1e3);
+      code.focus();
+      showMessage("\uBA54\uC77C\uB85C \uBCF4\uB0B8 \uC778\uC99D\uCF54\uB4DC\uB97C \uC785\uB825\uD558\uC138\uC694. \uBA54\uC77C\uC774 \uC5C6\uC73C\uBA74 \uC2A4\uD338\uD568\uB3C4 \uD655\uC778\uD574\uC8FC\uC138\uC694.");
+    }
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (busy || !form.reportValidity()) return;
+      setBusy(true);
+      try {
+        if (!sentTo) await sendCode();
+        else {
+          const token = code.value.replace(/\s/g, "");
+          if (!/^\d{6,10}$/.test(token)) throw new Error("\uBA54\uC77C\uC5D0 \uD45C\uC2DC\uB41C \uC22B\uC790 \uC778\uC99D\uCF54\uB4DC\uB97C \uC785\uB825\uD558\uC138\uC694.");
+          const { data, error } = await client.auth.verifyOtp({ email: sentTo, token, type: "email" });
+          if (error) throw error;
+          if (!data.session) throw new Error("\uB85C\uADF8\uC778\uC744 \uC644\uB8CC\uD558\uC9C0 \uBABB\uD588\uC5B4\uC694. \uC0C8 \uCF54\uB4DC\uB97C \uBC1B\uC544\uC8FC\uC138\uC694.");
+          clearInterval(timer);
+          code.value = "";
+          showMessage("\uB85C\uADF8\uC778\uD588\uC5B4\uC694. \uAE30\uAE30\uB97C \uC5F0\uACB0\uD558\uB294 \uC911\u2026");
+          await onSession(data.session);
+        }
+      } catch (error) {
+        showMessage(authErrorMessage(error), true);
+      } finally {
+        setBusy(false);
+      }
+    });
+    resend.addEventListener("click", async () => {
+      if (busy || Date.now() < resendAfter) return;
+      setBusy(true);
+      try {
+        await sendCode();
+      } catch (error) {
+        showMessage(authErrorMessage(error), true);
+      } finally {
+        setBusy(false);
+      }
+    });
+    function reset() {
+      if (busy) return;
+      sentTo = "";
+      email.readOnly = false;
+      code.value = "";
+      code.required = false;
+      codeField.classList.add("hidden");
+      actions.classList.add("hidden");
+      clearInterval(timer);
+      setBusy(false);
+      showMessage("\uB2E4\uB978 \uAE30\uAE30\uC5D0\uC11C\uB3C4 \uAC19\uC740 \uC774\uBA54\uC77C\uB85C \uB85C\uADF8\uC778\uD558\uC138\uC694.");
+      email.focus();
+    }
+    change.addEventListener("click", reset);
+    return reset;
+  }
+
   // site/app-src.js
   var SUPABASE_URL = "https://mlhnaizofrknrydaxpuo.supabase.co";
   var SUPABASE_KEY = "sb_publishable_PyeNPMJ28i0t-8iBhcvTAQ_T1Hgin5K";
@@ -8077,6 +8179,10 @@ Option 2: Install and provide the "ws" package:
   });
   async function initialize() {
     state.deviceId = getDeviceId();
+    setupEmailLogin({ client: supabase, onSession: showSignedIn, showMessage: (text, isError = false) => {
+      $("#loginMessage").textContent = text;
+      $("#loginMessage").classList.toggle("is-error", isError);
+    } });
     supabase.auth.onAuthStateChange((event, session) => {
       if (event === "TOKEN_REFRESHED" && session) {
         state.session = session;

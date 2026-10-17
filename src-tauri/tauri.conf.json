@@ -18,8 +18,8 @@
       "title": "Clipbridge",
       "width": 980,
       "height": 680,
-      "minWidth": 760,
-      "minHeight": 680,
+      "minWidth": 560,
+      "minHeight": 560,
       "center": true,
       "focus": true
     }]

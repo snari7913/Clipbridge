@@ -5,6 +5,7 @@ import { getCurrent, onOpenUrl } from '@tauri-apps/plugin-deep-link';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { check } from '@tauri-apps/plugin-updater';
 import { relaunch } from '@tauri-apps/plugin-process';
+import { setupEmailLogin } from '../site/email-login.js';
 
 const clipBridge = {
   getDeviceInfo: () => invoke('get_device_info'),
@@ -470,6 +471,7 @@ async function initialize() {
   state.supabase = createClient(config.supabaseUrl, config.supabasePublishableKey, {
     auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
   });
+  setupEmailLogin({ client: state.supabase, onSession: showSignedIn, showMessage });
   clipBridge.onAuthCallback(handleAuthCallback).catch((error) => showMessage(`로그인 연결을 준비하지 못했습니다: ${error.message}`, true));
   state.supabase.auth.onAuthStateChange((event, session) => {
     if (event === 'SIGNED_OUT') {
