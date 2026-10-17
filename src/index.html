@@ -67,6 +67,21 @@
           </label>
           <button id="logoutButton" class="quiet" type="button">로그아웃</button>
         </footer>
+        <section class="file-transfer">
+          <div>
+            <span class="pro-label">PRO · 베타</span>
+            <h3>최대 2GB 파일 보내기</h3>
+            <p id="fileTransferStatus">파일은 계정 전용 저장소에 24시간 보관됩니다.</p>
+          </div>
+          <button id="sendFileButton" class="file-button" type="button">파일 보내기</button>
+        </section>
+        <section id="receivedFile" class="received-file hidden" aria-live="polite">
+          <div>
+            <strong id="receivedFileName">받은 파일</strong>
+            <small id="receivedFileMeta">다른 기기에서 파일이 도착했습니다.</small>
+          </div>
+          <button id="downloadFileButton" class="file-button secondary" type="button">다운로드</button>
+        </section>
       </section>
     </main>
 

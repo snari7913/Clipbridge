@@ -12,8 +12,10 @@
 - 연결된 기기 수 표시
 - 원격으로 받은 텍스트의 재전송 루프 방지
 - 클립보드 내용을 데이터베이스에 저장하지 않는 Broadcast 전송
+- Pro 계정의 최대 2GB 파일 전송(64MB 멀티파트 업로드, 24시간 보관)
+- 데스크톱 파일 선택·진행률 표시와 데스크톱/모바일 다운로드
 
-이미지, 파일, 종단간 암호화와 자동 업데이트는 후속 단계입니다. 현재 전송은 TLS로 보호되지만 응용 계층 종단간 암호화는 아직 적용되지 않았습니다. macOS 베타 DMG는 Apple 개발자 서명 및 공증 전 빌드입니다.
+이미지 클립보드 자동 감지와 종단간 암호화는 후속 단계입니다. 현재 전송은 TLS와 사용자별 접근 제어로 보호되지만 응용 계층 종단간 암호화는 아직 적용되지 않았습니다. macOS 베타 DMG는 Apple 개발자 서명 및 공증 전 빌드입니다.
 
 ## Supabase 설정
 
@@ -27,6 +29,18 @@
 5. SQL Editor에서 [`supabase/setup.sql`](supabase/setup.sql)을 실행합니다.
 6. Realtime Settings에서 **Allow public access**를 끕니다.
 7. Project Settings의 Project URL과 Publishable key는 앱 빌드 설정에 포함합니다. 이 작업은 개발자가 배포 전에 한 번만 합니다. Secret/service-role key는 절대 앱에 넣지 마세요.
+
+## 2GB 파일 전송 저장소
+
+파일은 Supabase DB를 통과하지 않습니다. 앱이 파일을 64MB 조각으로 나누어 비공개 Cloudflare R2 버킷에 직접 올리고, Supabase에는 로그인 사용자에게 귀속된 전송 메타데이터만 저장합니다. 다운로드 주소는 5분 동안만 유효합니다.
+
+1. 앱 설치 파일을 둔 공개 버킷과 별개로 **비공개 R2 버킷**을 만듭니다. 공개 `r2.dev` URL은 켜지 마세요.
+2. 버킷에 Object Read & Write 권한만 가진 R2 S3 API 토큰을 만듭니다.
+3. Netlify 환경변수에 `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`을 등록합니다. 비밀값은 Git이나 앱에 넣지 않습니다.
+4. R2 Object lifecycle을 1일 후 삭제로, Abort incomplete multipart uploads를 1일로 설정합니다.
+5. 결제 완료 시 서버가 `public.pro_entitlements`에 사용자의 `user_id`와 `active` 상태를 기록하도록 연결합니다. 클라이언트에는 이 테이블의 쓰기 권한이 없습니다.
+
+업로드 API는 2GiB를 초과하는 파일을 거부하고, 각 R2 URL은 업로드 15분·다운로드 5분 후 만료됩니다. 동일 계정의 다른 기기에는 Supabase 비공개 Realtime 채널로 파일 ID만 알려줍니다.
 
 ## 실행
 

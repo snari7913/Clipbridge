@@ -1,8 +1,9 @@
 use serde::Serialize;
+use serde::Deserialize;
 use serde_json::Value;
 use std::{
     fs::{self, OpenOptions},
-    io::Write,
+    io::{Read, Write},
     path::PathBuf,
     sync::{
         Arc, Mutex,
@@ -35,6 +36,56 @@ struct DeviceInfo {
 struct ClipboardChange {
     text: String,
     created_at: String,
+}
+
+const FILE_API: &str = "https://clipbridge.duckdns.org/api/files";
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct UploadPartTarget {
+    part_number: u32,
+    url: String,
+}
+
+#[derive(Deserialize)]
+struct TransferRecord {
+    id: String,
+    file_name: String,
+    mime_type: String,
+    size_bytes: i64,
+    expires_at: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct InitiateResponse {
+    transfer: TransferRecord,
+    upload_id: String,
+    upload_parts: Vec<UploadPartTarget>,
+    part_size: usize,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct CompletedPart {
+    part_number: u32,
+    etag: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct FileTransferResult {
+    id: String,
+    file_name: String,
+    mime_type: String,
+    size_bytes: i64,
+    expires_at: String,
+    status: String,
+}
+
+#[derive(Deserialize)]
+struct DownloadResponse {
+    url: String,
 }
 
 fn write_log(path: &PathBuf, event: &str, details: &Value) {
@@ -124,6 +175,139 @@ fn open_auth_browser(app: AppHandle, url: String) -> Result<(), String> {
     app.opener()
         .open_url(url, None::<&str>)
         .map_err(|error| error.to_string())
+}
+
+async fn file_api(client: &reqwest::Client, token: &str, body: Value) -> Result<reqwest::Response, String> {
+    let response = client
+        .post(FILE_API)
+        .bearer_auth(token)
+        .json(&body)
+        .send()
+        .await
+        .map_err(|error| format!("파일 서버에 연결하지 못했습니다: {error}"))?;
+    if response.status().is_success() {
+        return Ok(response);
+    }
+    let status = response.status();
+    let error = response.json::<Value>().await.ok()
+        .and_then(|value| value.get("error").and_then(Value::as_str).map(str::to_owned))
+        .unwrap_or_else(|| "unknown_error".into());
+    Err(match error.as_str() {
+        "pro_required" => "Clipbridge Pro 계정에서 사용할 수 있습니다.".into(),
+        "invalid_file_size" => "파일은 2GB 이하여야 합니다.".into(),
+        "storage_not_configured" => "파일 저장소 설정이 아직 완료되지 않았습니다.".into(),
+        _ => format!("파일 서버 오류 ({status}): {error}"),
+    })
+}
+
+#[tauri::command]
+async fn choose_and_upload_file(
+    app: AppHandle,
+    access_token: String,
+    sender_device_id: String,
+) -> Result<Option<FileTransferResult>, String> {
+    let path = tauri::async_runtime::spawn_blocking(|| rfd::FileDialog::new().pick_file())
+        .await
+        .map_err(|error| error.to_string())?;
+    let Some(path) = path else { return Ok(None) };
+    let metadata = fs::metadata(&path).map_err(|error| error.to_string())?;
+    let size = metadata.len();
+    if size == 0 || size > 2 * 1024 * 1024 * 1024 {
+        return Err("파일은 비어 있지 않은 2GB 이하 파일이어야 합니다.".into());
+    }
+    let file_name = path.file_name()
+        .and_then(|name| name.to_str())
+        .ok_or_else(|| "파일 이름을 읽을 수 없습니다.".to_string())?
+        .to_string();
+    let mime_type = mime_guess::from_path(&path).first_or_octet_stream().to_string();
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(20 * 60))
+        .build()
+        .map_err(|error| error.to_string())?;
+    let initiate = file_api(&client, &access_token, serde_json::json!({
+        "action": "initiate",
+        "fileName": file_name,
+        "mimeType": mime_type,
+        "sizeBytes": size,
+        "senderDeviceId": sender_device_id,
+    })).await?;
+    let upload: InitiateResponse = initiate.json().await.map_err(|error| error.to_string())?;
+    let mut file = fs::File::open(&path).map_err(|error| error.to_string())?;
+    let mut completed = Vec::with_capacity(upload.upload_parts.len());
+    let mut uploaded_bytes = 0_u64;
+
+    for target in &upload.upload_parts {
+        let remaining = size.saturating_sub(uploaded_bytes);
+        let chunk_size = remaining.min(upload.part_size as u64) as usize;
+        let mut chunk = vec![0_u8; chunk_size];
+        file.read_exact(&mut chunk).map_err(|error| error.to_string())?;
+        let mut last_error = String::new();
+        let mut etag = None;
+        for _ in 0..3 {
+            match client.put(&target.url).body(chunk.clone()).send().await {
+                Ok(response) if response.status().is_success() => {
+                    etag = response.headers().get("etag")
+                        .and_then(|value| value.to_str().ok())
+                        .map(str::to_owned);
+                    if etag.is_some() { break; }
+                    last_error = "R2가 조각 식별자를 반환하지 않았습니다.".into();
+                }
+                Ok(response) => last_error = format!("R2 업로드 오류: {}", response.status()),
+                Err(error) => last_error = error.to_string(),
+            }
+        }
+        let Some(etag) = etag else {
+            let _ = file_api(&client, &access_token, serde_json::json!({
+                "action": "abort", "transferId": upload.transfer.id, "uploadId": upload.upload_id,
+            })).await;
+            return Err(format!("파일 조각 {} 업로드 실패: {last_error}", target.part_number));
+        };
+        uploaded_bytes += chunk_size as u64;
+        completed.push(CompletedPart { part_number: target.part_number, etag });
+        let _ = app.emit("file-upload-progress", serde_json::json!({
+            "transferId": upload.transfer.id,
+            "fileName": upload.transfer.file_name,
+            "uploadedBytes": uploaded_bytes,
+            "totalBytes": size,
+        }));
+    }
+
+    file_api(&client, &access_token, serde_json::json!({
+        "action": "complete",
+        "transferId": upload.transfer.id,
+        "uploadId": upload.upload_id,
+        "parts": completed,
+    })).await?;
+    Ok(Some(FileTransferResult {
+        id: upload.transfer.id,
+        file_name: upload.transfer.file_name,
+        mime_type: upload.transfer.mime_type,
+        size_bytes: upload.transfer.size_bytes,
+        expires_at: upload.transfer.expires_at,
+        status: "ready".into(),
+    }))
+}
+
+#[tauri::command]
+async fn download_transfer(
+    app: AppHandle,
+    access_token: String,
+    transfer_id: String,
+) -> Result<(), String> {
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(20))
+        .build()
+        .map_err(|error| error.to_string())?;
+    let response = file_api(&client, &access_token, serde_json::json!({
+        "action": "download", "transferId": transfer_id,
+    })).await?;
+    let download: DownloadResponse = response.json().await.map_err(|error| error.to_string())?;
+    let url = reqwest::Url::parse(&download.url).map_err(|_| "잘못된 다운로드 주소입니다.".to_string())?;
+    let host = url.host_str().unwrap_or_default();
+    if url.scheme() != "https" || !host.ends_with(".r2.cloudflarestorage.com") {
+        return Err("허용되지 않은 다운로드 주소입니다.".into());
+    }
+    app.opener().open_url(download.url, None::<&str>).map_err(|error| error.to_string())
 }
 
 fn start_clipboard_monitor(
@@ -222,7 +406,9 @@ pub fn run() {
             set_sync,
             apply_remote_text,
             log_event,
-            open_auth_browser
+            open_auth_browser,
+            choose_and_upload_file,
+            download_transfer
         ])
         .run(tauri::generate_context!())
         .expect("failed to run Clipbridge");

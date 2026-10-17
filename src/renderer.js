@@ -31,12 +31,28 @@ const clipBridge = {
   },
   setSync: (enabled) => invoke('set_sync', { enabled }),
   applyRemoteText: (text) => invoke('apply_remote_text', { text }),
+  chooseAndUploadFile: (accessToken, senderDeviceId) => invoke('choose_and_upload_file', { accessToken, senderDeviceId }),
+  downloadTransfer: (accessToken, transferId) => invoke('download_transfer', { accessToken, transferId }),
   logEvent: (event, details = {}) => invoke('log_event', { event, details }),
   onLocalClipboard: (callback) => listen('clipboard-local-change', (event) => callback(event.payload)),
+  onFileProgress: (callback) => listen('file-upload-progress', (event) => callback(event.payload)),
 };
 
 const $ = (selector) => document.querySelector(selector);
 const state = { supabase: null, session: null, channel: null, device: null, enabled: true, seenIds: new Set(), peers: [], pending: new Map(), reconnectTimer: null, update: null };
+
+function formatBytes(bytes) {
+  if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(2)} GB`;
+  if (bytes >= 1024 ** 2) return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+function showReceivedFile(transfer, senderName = '다른 기기') {
+  state.latestFile = transfer;
+  $('#receivedFileName').textContent = transfer.file_name || transfer.fileName;
+  $('#receivedFileMeta').textContent = `${formatBytes(Number(transfer.size_bytes || transfer.sizeBytes))} · ${senderName}에서 보냄 · 24시간 보관`;
+  $('#receivedFile').classList.remove('hidden');
+}
 
 function logEvent(event, details = {}) {
   clipBridge.logEvent(event, details).catch(() => {});
@@ -221,6 +237,13 @@ async function openAccountChannel(session) {
       $('#lastActivity').textContent = '다른 기기의 클립보드에 도착했습니다.';
       logEvent('clipboard-acknowledged', { id: payload.id, by: payload.deviceId });
     })
+    .on('broadcast', { event: 'file-ready' }, ({ payload }) => {
+      if (payload.deviceId === state.device.id) return;
+      if (payload.targetDeviceId && payload.targetDeviceId !== state.device.id) return;
+      showReceivedFile(payload.transfer, payload.deviceName);
+      $('#lastActivity').textContent = `${payload.deviceName}에서 파일을 보냈습니다.`;
+      logEvent('file-received', { id: payload.transfer.id, from: payload.deviceId });
+    })
     .on('presence', { event: 'sync' }, () => {
       updatePresenceStatus();
     })
@@ -313,6 +336,62 @@ $('#logoutButton').addEventListener('click', async () => {
   if (state.channel) await state.supabase.removeChannel(state.channel);
   await state.supabase.auth.signOut();
   location.reload();
+});
+
+$('#sendFileButton').addEventListener('click', async () => {
+  if (!state.session || !state.channel) return;
+  const button = $('#sendFileButton');
+  button.disabled = true;
+  button.textContent = '파일 선택 중…';
+  $('#fileTransferStatus').textContent = '2GB 이하 파일을 선택하세요.';
+  try {
+    const transfer = await clipBridge.chooseAndUploadFile(state.session.access_token, state.device.id);
+    if (!transfer) {
+      $('#fileTransferStatus').textContent = '파일 선택을 취소했습니다.';
+      return;
+    }
+    await state.channel.send({
+      type: 'broadcast',
+      event: 'file-ready',
+      payload: {
+        transfer,
+        deviceId: state.device.id,
+        deviceName: state.device.name,
+        createdAt: new Date().toISOString(),
+      },
+    });
+    $('#fileTransferStatus').textContent = `${transfer.fileName} 전송 완료 · 24시간 동안 받을 수 있어요.`;
+    $('#lastActivity').textContent = '파일 전송을 완료했습니다.';
+    logEvent('file-uploaded', { id: transfer.id, size: transfer.sizeBytes });
+  } catch (error) {
+    $('#fileTransferStatus').textContent = error.message || String(error);
+    logEvent('file-upload-error', { message: error.message || String(error) });
+  } finally {
+    button.disabled = false;
+    button.textContent = '파일 보내기';
+  }
+});
+
+$('#downloadFileButton').addEventListener('click', async () => {
+  if (!state.latestFile || !state.session) return;
+  const button = $('#downloadFileButton');
+  button.disabled = true;
+  button.textContent = '다운로드 준비 중…';
+  try {
+    await clipBridge.downloadTransfer(state.session.access_token, state.latestFile.id);
+    button.textContent = '다운로드 열림';
+  } catch (error) {
+    button.textContent = '다시 시도';
+    $('#receivedFileMeta').textContent = error.message || String(error);
+  } finally {
+    setTimeout(() => { button.disabled = false; button.textContent = '다운로드'; }, 1500);
+  }
+});
+
+clipBridge.onFileProgress(({ uploadedBytes, totalBytes }) => {
+  const percent = Math.min(100, Math.round((uploadedBytes / totalBytes) * 100));
+  $('#sendFileButton').textContent = `업로드 ${percent}%`;
+  $('#fileTransferStatus').textContent = `${formatBytes(uploadedBytes)} / ${formatBytes(totalBytes)}`;
 });
 
 clipBridge.onLocalClipboard(async ({ text }) => {

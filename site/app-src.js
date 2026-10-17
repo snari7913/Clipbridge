@@ -3,7 +3,7 @@ import { createClient } from '../node_modules/@supabase/supabase-js/dist/module/
 const SUPABASE_URL = 'https://mlhnaizofrknrydaxpuo.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_PyeNPMJ28i0t-8iBhcvTAQ_T1Hgin5K';
 const $ = (selector) => document.querySelector(selector);
-const state = { session: null, channel: null, deviceId: null, latest: null, seenIds: new Set() };
+const state = { session: null, channel: null, deviceId: null, latest: null, latestFile: null, seenIds: new Set() };
 const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
 });
@@ -63,6 +63,22 @@ async function receiveClipboard(payload) {
   });
 }
 
+function formatBytes(bytes) {
+  if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(2)} GB`;
+  if (bytes >= 1024 ** 2) return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+function receiveFile(payload) {
+  if (!payload?.transfer?.id || payload.deviceId === state.deviceId) return;
+  if (payload.targetDeviceId && payload.targetDeviceId !== state.deviceId) return;
+  state.latestFile = payload.transfer;
+  $('#mobileFileName').textContent = payload.transfer.file_name || payload.transfer.fileName;
+  $('#mobileFileMeta').textContent = `${formatBytes(Number(payload.transfer.size_bytes || payload.transfer.sizeBytes))} · 24시간 보관`;
+  $('#fileCard').classList.remove('hidden');
+  $('#receiverTitle').textContent = '새 파일 도착';
+}
+
 async function openChannel(session) {
   if (state.channel) await supabase.removeChannel(state.channel);
   await supabase.realtime.setAuth(session.access_token);
@@ -71,6 +87,7 @@ async function openChannel(session) {
   });
   state.channel
     .on('broadcast', { event: 'clipboard' }, ({ payload }) => receiveClipboard(payload))
+    .on('broadcast', { event: 'file-ready' }, ({ payload }) => receiveFile(payload))
     .on('presence', { event: 'sync' }, updatePeers)
     .subscribe(async (status, error) => {
       if (status === 'SUBSCRIBED') {
@@ -116,6 +133,26 @@ $('#loginButton').addEventListener('click', async () => {
 });
 
 $('#copyCard').addEventListener('click', () => copyLatest(false));
+$('#fileCard').addEventListener('click', async () => {
+  if (!state.latestFile || !state.session) return;
+  $('#mobileFileAction').textContent = '준비 중…';
+  try {
+    const response = await fetch('/api/files', {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${state.session.access_token}`,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ action: 'download', transferId: state.latestFile.id }),
+    });
+    const result = await response.json();
+    if (!response.ok || !result.url) throw new Error(result.error || 'download_failed');
+    location.href = result.url;
+    $('#mobileFileAction').textContent = '다운로드 열림';
+  } catch {
+    $('#mobileFileAction').textContent = '다시 시도';
+  }
+});
 $('#logoutButton').addEventListener('click', async () => {
   if (state.channel) await supabase.removeChannel(state.channel);
   await supabase.auth.signOut();

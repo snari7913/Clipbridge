@@ -8,12 +8,14 @@
     "build:renderer": "esbuild src/renderer.js --bundle --format=iife --platform=browser --outfile=src/renderer.bundle.js && esbuild site/app-src.js --bundle --format=iife --platform=browser --outfile=site/app/app.bundle.js",
     "dev": "tauri dev",
     "start": "tauri dev",
-    "check": "node --check src/renderer.js && node --check site/app-src.js && node --check site/app/sw.js && cargo check --manifest-path src-tauri/Cargo.toml",
+    "check": "node --check src/renderer.js && node --check site/app-src.js && node --check site/app/sw.js && node --check site/netlify/functions/files.mjs && node --test test/*.test.mjs && cargo check --manifest-path src-tauri/Cargo.toml",
     "build": "tauri build",
     "build:mac": "tauri build --bundles app,dmg",
     "build:win": "tauri build --bundles nsis"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "3.1152.0",
+    "@aws-sdk/s3-request-presigner": "3.1152.0",
     "@supabase/supabase-js": "2.57.4",
     "@tauri-apps/api": "2.12.1",
     "@tauri-apps/plugin-deep-link": "2.6.1",

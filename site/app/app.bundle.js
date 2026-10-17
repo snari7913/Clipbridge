@@ -7904,7 +7904,7 @@ Option 2: Install and provide the "ws" package:
   var SUPABASE_URL = "https://mlhnaizofrknrydaxpuo.supabase.co";
   var SUPABASE_KEY = "sb_publishable_PyeNPMJ28i0t-8iBhcvTAQ_T1Hgin5K";
   var $ = (selector) => document.querySelector(selector);
-  var state = { session: null, channel: null, deviceId: null, latest: null, seenIds: /* @__PURE__ */ new Set() };
+  var state = { session: null, channel: null, deviceId: null, latest: null, latestFile: null, seenIds: /* @__PURE__ */ new Set() };
   var supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
     auth: { flowType: "pkce", persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
   });
@@ -7958,13 +7958,27 @@ Option 2: Install and provide the "ws" package:
       payload: { id: payload.id, deviceId: state.deviceId, targetDeviceId: payload.deviceId }
     });
   }
+  function formatBytes(bytes) {
+    if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(2)} GB`;
+    if (bytes >= 1024 ** 2) return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
+    return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  }
+  function receiveFile(payload) {
+    if (!payload?.transfer?.id || payload.deviceId === state.deviceId) return;
+    if (payload.targetDeviceId && payload.targetDeviceId !== state.deviceId) return;
+    state.latestFile = payload.transfer;
+    $("#mobileFileName").textContent = payload.transfer.file_name || payload.transfer.fileName;
+    $("#mobileFileMeta").textContent = `${formatBytes(Number(payload.transfer.size_bytes || payload.transfer.sizeBytes))} \xB7 24\uC2DC\uAC04 \uBCF4\uAD00`;
+    $("#fileCard").classList.remove("hidden");
+    $("#receiverTitle").textContent = "\uC0C8 \uD30C\uC77C \uB3C4\uCC29";
+  }
   async function openChannel(session) {
     if (state.channel) await supabase.removeChannel(state.channel);
     await supabase.realtime.setAuth(session.access_token);
     state.channel = supabase.channel(`account:${session.user.id}`, {
       config: { private: true, broadcast: { self: false }, presence: { key: state.deviceId } }
     });
-    state.channel.on("broadcast", { event: "clipboard" }, ({ payload }) => receiveClipboard(payload)).on("presence", { event: "sync" }, updatePeers).subscribe(async (status, error) => {
+    state.channel.on("broadcast", { event: "clipboard" }, ({ payload }) => receiveClipboard(payload)).on("broadcast", { event: "file-ready" }, ({ payload }) => receiveFile(payload)).on("presence", { event: "sync" }, updatePeers).subscribe(async (status, error) => {
       if (status === "SUBSCRIBED") {
         await state.channel.track({
           deviceId: state.deviceId,
@@ -8005,6 +8019,26 @@ Option 2: Install and provide the "ws" package:
     }
   });
   $("#copyCard").addEventListener("click", () => copyLatest(false));
+  $("#fileCard").addEventListener("click", async () => {
+    if (!state.latestFile || !state.session) return;
+    $("#mobileFileAction").textContent = "\uC900\uBE44 \uC911\u2026";
+    try {
+      const response = await fetch("/api/files", {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${state.session.access_token}`,
+          "content-type": "application/json"
+        },
+        body: JSON.stringify({ action: "download", transferId: state.latestFile.id })
+      });
+      const result = await response.json();
+      if (!response.ok || !result.url) throw new Error(result.error || "download_failed");
+      location.href = result.url;
+      $("#mobileFileAction").textContent = "\uB2E4\uC6B4\uB85C\uB4DC \uC5F4\uB9BC";
+    } catch {
+      $("#mobileFileAction").textContent = "\uB2E4\uC2DC \uC2DC\uB3C4";
+    }
+  });
   $("#logoutButton").addEventListener("click", async () => {
     if (state.channel) await supabase.removeChannel(state.channel);
     await supabase.auth.signOut();

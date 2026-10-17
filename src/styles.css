@@ -69,7 +69,7 @@ input:focus { border-color: #168f83; box-shadow: 0 0 0 3px rgba(35,181,165,.16);
 .google-button svg { width: 20px; height: 20px; }
 .privacy-note { margin: 18px 0 0; text-align: center; color: #667478; font-size: 12px; line-height: 1.55; }
 .message { min-height: 20px; margin: 15px 0 0; color: #a26308; font-size: 13px; line-height: 1.5; }
-.sync-view { display: grid; grid-template-columns: 1fr minmax(210px, .8fr) 1fr; grid-template-rows: 1fr auto; align-items: center; min-height: 500px; }
+.sync-view { display: grid; grid-template-columns: 1fr minmax(210px, .8fr) 1fr; grid-template-rows: 1fr auto auto auto; align-items: center; min-height: 500px; }
 .device { text-align: center; padding: 40px 20px; }
 .device-icon { display: grid; place-items: center; width: 112px; height: 78px; margin: 0 auto 24px; border: 3px solid #17212b; border-radius: 7px; background: #fff; box-shadow: 7px 7px 0 #cad1cf; font-size: 12px; font-weight: 800; }
 .remote-device .device-icon { border-color: #23b5a5; box-shadow: 7px 7px 0 #bce7df; }
@@ -92,6 +92,14 @@ input:focus { border-color: #168f83; box-shadow: 0 0 0 3px rgba(35,181,165,.16);
 .switch-row input:checked + i { background: #23b5a5; }
 .switch-row input:checked + i::after { transform: translateX(19px); }
 .quiet { margin-left: auto; padding: 9px 14px; border: 1px solid #aeb9b7; background: transparent; color: #455256; }
+.file-transfer, .received-file { grid-column: 1 / -1; display: flex; align-items: center; gap: 22px; margin-top: 14px; padding: 15px 16px; border: 1px solid #b8c5c2; background: #fff; }
+.file-transfer div, .received-file div { min-width: 0; flex: 1; }
+.file-transfer h3, .received-file strong { display: block; margin: 2px 0 3px; font-size: 14px; font-weight: 550; }
+.file-transfer p, .received-file small { display: block; margin: 0; color: #667478; font-size: 11px; line-height: 1.45; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pro-label { color: #168f83; font-size: 10px; letter-spacing: .08em; }
+.file-button { flex: 0 0 auto; padding: 9px 14px; border: 0; background: #167f75; color: white; font-size: 12px; }
+.file-button.secondary { border: 1px solid #168f83; background: transparent; color: #08675d; }
+.file-button:disabled { cursor: wait; opacity: .6; }
 @keyframes travel { to { left: 105%; } }
 @media (prefers-reduced-motion: reduce) { .bridge-line::after { animation: none; } }
 @media (max-width: 800px) { .update-banner { margin: 34px 30px -14px; } .shell { padding: 36px 30px; } .setup-view { gap: 35px; } }

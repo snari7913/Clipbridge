@@ -29,6 +29,11 @@ button { font: inherit; }
 .received-text { flex: 1; width: 100%; padding: 44px 0; overflow-wrap: anywhere; white-space: pre-wrap; font-size: clamp(22px, 7vw, 31px); line-height: 1.35; letter-spacing: -.035em; }
 .copy-action { align-self: stretch; padding-top: 18px; border-top: 1px solid #d9e0de; color: #08766b; font-size: 13px; }
 .copy-card.empty .copy-action { color: var(--muted); }
+.file-card { width: 100%; margin: 0 0 24px; padding: 18px 19px; display: grid; grid-template-columns: 1fr auto; gap: 4px 14px; text-align: left; border: 1px solid #9fcfc8; background: #e7f6f3; color: var(--ink); }
+.file-card .file-kind { grid-column: 1 / -1; color: #168f83; font-size: 10px; letter-spacing: .08em; }
+.file-card strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 550; }
+.file-card small { grid-column: 1; color: var(--muted); font-size: 11px; }
+.file-card span:last-child { grid-column: 2; grid-row: 2 / 4; align-self: center; color: #08766b; font-size: 12px; }
 .mobile-meta { display: flex; align-items: center; justify-content: space-between; gap: 15px; color: var(--muted); font-size: 11px; }
 .mobile-meta span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mobile-meta button { flex: 0 0 auto; padding: 8px; border: 0; background: transparent; color: inherit; }
