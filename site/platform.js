@@ -29,10 +29,10 @@
 
   if (/Windows/i.test(ua)) {
     setDownload({
-      href: '/download/Clipbridge_0.2.2_x64-setup.exe',
+      href: '/download/Clipbridge_0.3.1_x64-setup.exe',
       labels: ['Windows용 받기', 'Clipbridge for Windows', 'Windows용 앱 다운로드'],
       status: 'Windows 공개 베타',
-      details: 'Windows 10/11 64비트 · 베타 0.2.2',
+      details: 'Windows 10/11 64비트 · 베타 0.3.1',
       help: '현재 베타 앱은 개발자 서명이 없습니다. 처음 실행할 때 Windows의 보안 안내가 표시될 수 있습니다.'
     });
     return;

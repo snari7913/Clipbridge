@@ -52,3 +52,21 @@
   [headers.values]
     Content-Disposition = "attachment; filename=Clipbridge_0.2.2_x64-setup.exe"
     Content-Type = "application/vnd.microsoft.portable-executable"
+
+[[redirects]]
+  from = "/download/Clipbridge_0.3.1_x64-setup.exe"
+  to = "/downloads/Clipbridge_0.3.1_x64-setup.exe"
+  status = 200
+  force = true
+
+[[headers]]
+  for = "/download/Clipbridge_0.3.1_x64-setup.exe"
+  [headers.values]
+    Content-Disposition = "attachment; filename=Clipbridge_0.3.1_x64-setup.exe"
+    Content-Type = "application/vnd.microsoft.portable-executable"
+
+[[headers]]
+  for = "/downloads/Clipbridge_0.3.1_x64-setup.exe"
+  [headers.values]
+    Content-Disposition = "attachment; filename=Clipbridge_0.3.1_x64-setup.exe"
+    Content-Type = "application/vnd.microsoft.portable-executable"
