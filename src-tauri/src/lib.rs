@@ -35,6 +35,19 @@ fn show_main_window(app: &AppHandle) {
 }
 
 #[cfg(windows)]
+fn fit_windows_work_area(app: &AppHandle) {
+    let Some(window) = app.get_webview_window("main") else { return; };
+    let Ok(Some(monitor)) = window.current_monitor() else { return; };
+    let area = monitor.work_area().size.to_logical::<f64>(monitor.scale_factor());
+    // Leave room for the title bar and taskbar on small/high-DPI laptops.
+    let width = (area.width - 32.0).max(320.0).min(980.0);
+    let height = (area.height - 64.0).max(280.0).min(680.0);
+    let _ = window.set_min_size(Some(tauri::LogicalSize::new(width.min(760.0), height)));
+    let _ = window.set_size(tauri::LogicalSize::new(width, height));
+    let _ = window.center();
+}
+
+#[cfg(windows)]
 fn setup_windows_tray(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     use tauri::{menu::{Menu, MenuItem}, tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}};
     let show = MenuItem::with_id(app, "show", "Clipbridge 열기", true, None::<&str>)?;
@@ -271,7 +284,12 @@ async fn choose_and_upload_file(
     access_token: String,
     sender_device_id: String,
 ) -> Result<Option<FileTransferResult>, String> {
-    let path = tauri::async_runtime::spawn_blocking(|| rfd::FileDialog::new().pick_file())
+    let parent = app.get_webview_window("main");
+    let path = tauri::async_runtime::spawn_blocking(move || {
+        let mut dialog = rfd::FileDialog::new();
+        if let Some(parent) = parent.as_ref() { dialog = dialog.set_parent(parent); }
+        dialog.pick_file()
+    })
         .await
         .map_err(|error| error.to_string())?;
     let Some(path) = path else { return Ok(None) };
@@ -494,6 +512,8 @@ pub fn run() {
                 access_token: Mutex::new(None),
                 tray_available: AtomicBool::new(false),
             });
+            #[cfg(windows)]
+            fit_windows_work_area(app.handle());
             #[cfg(windows)]
             match setup_windows_tray(app) {
                 Ok(()) => app.state::<AppState>().tray_available.store(true, Ordering::Relaxed),
