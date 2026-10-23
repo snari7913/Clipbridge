@@ -14,12 +14,47 @@ use std::{
 };
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_opener::OpenerExt;
+mod reliability;
+#[cfg(windows)]
+mod windows_support;
 
 struct AppState {
     sync_enabled: Arc<AtomicBool>,
     remote_text: Arc<Mutex<Option<String>>>,
     log_path: PathBuf,
     access_token: Mutex<Option<String>>,
+    tray_available: AtomicBool,
+}
+
+fn show_main_window(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
+
+#[cfg(windows)]
+fn setup_windows_tray(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+    use tauri::{menu::{Menu, MenuItem}, tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}};
+    let show = MenuItem::with_id(app, "show", "Clipbridge 열기", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "종료", true, None::<&str>)?;
+    let menu = Menu::with_items(app, &[&show, &quit])?;
+    let icon = app.default_window_icon().ok_or("앱 아이콘을 찾을 수 없습니다.")?.clone();
+    TrayIconBuilder::with_id("clipbridge")
+        .icon(icon).tooltip("Clipbridge · 클립보드 동기화")
+        .menu(&menu).show_menu_on_left_click(false)
+        .on_menu_event(|app, event| match event.id.as_ref() {
+            "show" => show_main_window(app),
+            "quit" => app.exit(0),
+            _ => {}
+        })
+        .on_tray_icon_event(|tray, event| {
+            if matches!(event, TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. }) {
+                show_main_window(tray.app_handle());
+            }
+        }).build(app)?;
+    Ok(())
 }
 
 #[tauri::command]
@@ -152,18 +187,32 @@ fn set_sync(enabled: bool, state: State<'_, AppState>) -> Value {
 }
 
 #[tauri::command]
-fn apply_remote_text(text: String, state: State<'_, AppState>) -> Value {
+async fn apply_remote_text(text: String, app: AppHandle) -> Value {
+    let state = app.state::<AppState>();
     if !state.sync_enabled.load(Ordering::Relaxed) || text.is_empty() || text.len() > 1_000_000 {
         return serde_json::json!({ "ok": false });
     }
-    // Hold the suppression lock through the write so the monitor cannot echo it.
-    let mut remote = state.remote_text.lock().unwrap_or_else(|error| error.into_inner());
-    match arboard::Clipboard::new().and_then(|mut clipboard| clipboard.set_text(text.clone())) {
-        Ok(()) => {
-            *remote = Some(text);
+    let remote_text = state.remote_text.clone();
+    let enabled = state.sync_enabled.clone();
+    drop(state);
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        let mut remote = remote_text.lock().unwrap_or_else(|error| error.into_inner());
+        if !enabled.load(Ordering::Relaxed) { return Err("동기화가 일시 정지됐습니다.".to_string()); }
+        reliability::retry_transient(
+            || arboard::Clipboard::new().and_then(|mut clipboard| clipboard.set_text(text.clone())),
+            |error| matches!(error, arboard::Error::ClipboardOccupied), thread::sleep,
+        ).map_err(|error| error.to_string())?;
+        *remote = Some(text);
+        Ok(())
+    }).await;
+    match result {
+        Ok(Ok(())) => {
             serde_json::json!({ "ok": true })
         }
-        Err(error) => serde_json::json!({ "ok": false, "error": error.to_string() }),
+        error => {
+            write_log(&app.state::<AppState>().log_path, "clipboard-apply-error", &serde_json::json!({"error": format!("{error:?}")}));
+            serde_json::json!({ "ok": false, "error": "클립보드를 사용 중입니다. 잠시 후 다시 복사하세요." })
+        }
     }
 }
 
@@ -174,12 +223,16 @@ fn log_event(event: String, details: Value, state: State<'_, AppState>) -> Value
 }
 
 #[tauri::command]
-fn open_auth_browser(app: AppHandle, url: String) -> Result<(), String> {
+async fn open_auth_browser(app: AppHandle, url: String) -> Result<(), String> {
     const AUTH_ORIGIN: &str = "https://mlhnaizofrknrydaxpuo.supabase.co/auth/v1/authorize";
     if url != AUTH_ORIGIN && !url.starts_with(&format!("{AUTH_ORIGIN}?")) {
         return Err("허용되지 않은 로그인 주소입니다.".into());
     }
 
+    #[cfg(windows)]
+    {
+        if windows_support::open_https(&url).is_ok() { return Ok(()); }
+    }
     app.opener()
         .open_url(url, None::<&str>)
         .map_err(|error| error.to_string())
@@ -341,6 +394,10 @@ async fn download_transfer(
     if url.scheme() != "https" || !host.ends_with(".r2.cloudflarestorage.com") {
         return Err("허용되지 않은 다운로드 주소입니다.".into());
     }
+    #[cfg(windows)]
+    {
+        if windows_support::open_https(&download.url).is_ok() { return Ok(()); }
+    }
     app.opener().open_url(download.url, None::<&str>).map_err(|error| error.to_string())
 }
 
@@ -357,17 +414,28 @@ fn start_clipboard_monitor(
             }
         };
         let mut last_text = clipboard.get_text().unwrap_or_default();
+        #[cfg(windows)]
+        let mut last_sequence = windows_support::clipboard_sequence();
         loop {
             thread::sleep(Duration::from_millis(350));
             let Ok(text) = clipboard.get_text() else {
                 continue;
             };
+            #[cfg(windows)]
+            let sequence_changed = {
+                let sequence = windows_support::clipboard_sequence();
+                let changed = sequence != last_sequence;
+                last_sequence = sequence;
+                changed
+            };
+            #[cfg(not(windows))]
+            let sequence_changed = false;
             if !enabled.load(Ordering::Relaxed) {
                 last_text = text;
                 *remote_text.lock().unwrap_or_else(|error| error.into_inner()) = None;
                 continue;
             }
-            if text.is_empty() || text == last_text {
+            if text.is_empty() || (text == last_text && !sequence_changed) {
                 continue;
             }
             last_text = text.clone();
@@ -403,30 +471,34 @@ pub fn run() {
 
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.unminimize();
-                let _ = window.show();
-                let _ = window.set_focus();
-            }
+            show_main_window(app);
         }))
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(move |app| {
+            let data_dir = app.path().app_data_dir()?;
+            fs::create_dir_all(&data_dir)?;
             #[cfg(windows)]
             {
                 use tauri_plugin_deep_link::DeepLinkExt;
-                app.deep_link().register_all()?;
+                if let Err(error) = app.deep_link().register_all() {
+                    write_log(&data_dir.join("clipbridge.log"), "deep-link-register-error", &serde_json::json!({"error":error.to_string()}));
+                }
             }
-            let data_dir = app.path().app_data_dir()?;
-            fs::create_dir_all(&data_dir)?;
             app.manage(AppState {
                 sync_enabled: enabled_for_setup.clone(),
                 remote_text: remote_for_setup.clone(),
                 log_path: data_dir.join("clipbridge.log"),
                 access_token: Mutex::new(None),
+                tray_available: AtomicBool::new(false),
             });
+            #[cfg(windows)]
+            match setup_windows_tray(app) {
+                Ok(()) => app.state::<AppState>().tray_available.store(true, Ordering::Relaxed),
+                Err(error) => write_log(&data_dir.join("clipbridge.log"), "tray-error", &serde_json::json!({"error":error.to_string()})),
+            }
             start_clipboard_monitor(
                 app.handle().clone(),
                 enabled_for_setup.clone(),
@@ -435,14 +507,15 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            // Without a tray, hiding on Windows leaves no way to reopen the app.
-            #[cfg(target_os = "macos")]
-            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                api.prevent_close();
-                let _ = window.hide();
+            if matches!(event, tauri::WindowEvent::Focused(true)) {
+                let _ = window.emit("app-resumed", ());
             }
-            #[cfg(not(target_os = "macos"))]
-            let _ = (window, event);
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                if cfg!(target_os = "macos") || window.state::<AppState>().tray_available.load(Ordering::Relaxed) {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+            }
         })
         .invoke_handler(tauri::generate_handler![
             get_device_info,

@@ -6,6 +6,7 @@ import { openUrl } from '@tauri-apps/plugin-opener';
 import { check } from '@tauri-apps/plugin-updater';
 import { relaunch } from '@tauri-apps/plugin-process';
 import { setupEmailLogin } from '../site/email-login.js';
+import { withTimeout, needsReconnect, validClipboardPayload } from './desktop-recovery.js';
 
 const clipBridge = {
   getDeviceInfo: () => invoke('get_device_info'),
@@ -44,6 +45,28 @@ const $ = (selector) => document.querySelector(selector);
 const state = { supabase: null, session: null, channel: null, device: null, enabled: true, seenIds: new Set(), peers: [], pending: new Map(), reconnectTimer: null, update: null };
 let channelGeneration = 0;
 const authCallbacks = new Set();
+const applyingIds = new Set();
+let recovering = false;
+let lastConnectionCheck = Date.now();
+
+async function recoverConnection() {
+  if (!state.session || recovering) return;
+  recovering = true;
+  try {
+    const { data, error } = await withTimeout(state.supabase.auth.getSession(), 15_000, '로그인 연결 확인 시간이 초과됐습니다.');
+    if (error) throw error;
+    if (!data.session) return;
+    state.session = data.session;
+    await invoke('set_access_token', { token: data.session.access_token });
+    const now = Date.now();
+    if (needsReconnect({ channelState: state.channel?.state, socketConnected: state.supabase.realtime.isConnected(), elapsedMs: now - lastConnectionCheck })) {
+      await openAccountChannel(data.session);
+    }
+    lastConnectionCheck = now;
+  } catch (error) {
+    logEvent('recovery-error', { message: error.message || String(error) });
+  } finally { recovering = false; }
+}
 
 function rememberId(id) {
   state.seenIds.add(id);
@@ -165,8 +188,9 @@ async function sendClipboard(text, targetDeviceId) {
     const pending = state.pending.get(id);
     if (!pending || pending.acknowledged || state.channel !== channel || !state.enabled) break;
     pending.attempts = attempt;
-    const status = await channel.send({ type: 'broadcast', event: 'clipboard', payload });
+    const status = await channel.send({ type: 'broadcast', event: 'clipboard', payload }).catch(() => 'error');
     logEvent('clipboard-sent', { id, attempt, status, targeted: Boolean(targetDeviceId) });
+    if (pending.acknowledged || state.channel !== channel || !state.enabled) break;
     if (status !== 'ok') {
       $('#lastActivity').textContent = `전송 재시도 중… (${attempt}/3)`;
     } else {
@@ -228,25 +252,34 @@ async function openAccountChannel(session) {
 
   channel
     .on('broadcast', { event: 'clipboard' }, async ({ payload }) => {
-      if (state.channel !== channel || !payload || typeof payload.id !== 'string' || typeof payload.text !== 'string' || !payload.text || new TextEncoder().encode(payload.text).length > 1_000_000) return;
+      if (state.channel !== channel || !validClipboardPayload(payload)) return;
       if (!state.enabled || payload.deviceId === state.device.id) return;
       if (payload.targetDeviceId && payload.targetDeviceId !== state.device.id) return;
       if (state.seenIds.has(payload.id)) {
-        await state.channel.send({
+        await channel.send({
           type: 'broadcast', event: 'clipboard-ack',
           payload: { id: payload.id, deviceId: state.device.id, targetDeviceId: payload.deviceId },
         });
         return;
       }
-      const result = await clipBridge.applyRemoteText(payload.text).catch(() => ({ ok: false }));
+      if (applyingIds.has(payload.id)) return;
+      applyingIds.add(payload.id);
+      let result;
+      try { result = await clipBridge.applyRemoteText(payload.text); }
+      catch (error) { result = { ok: false, error: String(error) }; }
+      finally { applyingIds.delete(payload.id); }
+      if (state.channel !== channel || !state.enabled) return;
       if (result.ok) {
         rememberId(payload.id);
         $('#lastActivity').textContent = `${payload.deviceName}에서 텍스트를 받았습니다.`;
         logEvent('clipboard-received', { id: payload.id, from: payload.deviceId, length: payload.text.length });
-        await state.channel.send({
+        await channel.send({
           type: 'broadcast', event: 'clipboard-ack',
           payload: { id: payload.id, deviceId: state.device.id, targetDeviceId: payload.deviceId },
         });
+      } else {
+        $('#lastActivity').textContent = '클립보드를 사용 중입니다. 수신을 다시 시도하고 있어요.';
+        logEvent('clipboard-receive-error', { id: payload.id, error: result.error || 'apply_failed' });
       }
     })
     .on('broadcast', { event: 'clipboard-ack' }, ({ payload }) => {
@@ -280,7 +313,7 @@ async function openAccountChannel(session) {
           model: state.device.model,
           platform: state.device.platform,
           type: 'desktop',
-          canReceive: true,
+          canReceive: state.enabled,
           onlineAt: new Date().toISOString(),
         });
         logEvent('channel-subscribed', { topic, trackStatus });
@@ -340,21 +373,31 @@ async function handleAuthCallback(callbackUrl) {
   }
 }
 
+let googleLoginPending = false;
 $('#googleLoginButton').addEventListener('click', async () => {
+  if (!state.supabase || googleLoginPending) return;
+  googleLoginPending = true;
   $('#googleLoginButton').disabled = true;
+  try {
   showMessage('브라우저에서 Google 로그인을 완료하세요.');
-  const { data, error } = await state.supabase.auth.signInWithOAuth({
+  const { data, error } = await withTimeout(state.supabase.auth.signInWithOAuth({
     provider: 'google',
     options: { redirectTo: 'clipbridge://auth/callback', skipBrowserRedirect: true },
-  });
+  }), 20_000, '로그인 요청 시간이 초과됐습니다. 인터넷 연결을 확인하고 다시 시도하세요.');
   if (error || !data.url) {
     showMessage(error?.message || '로그인 주소를 만들지 못했습니다.', true);
     $('#googleLoginButton').disabled = false;
     return;
   }
-  const result = await clipBridge.openAuthBrowser(data.url);
+  const result = await withTimeout(clipBridge.openAuthBrowser(data.url), 15_000, '브라우저 실행 시간이 초과됐습니다. 이메일 로그인도 사용할 수 있어요.');
   if (!result.ok) {
     showMessage(`브라우저를 열지 못했습니다: ${result.error || '기본 브라우저 설정을 확인하세요.'}`, true);
+    $('#googleLoginButton').disabled = false;
+  }
+  } catch (error) {
+    showMessage(error.message || String(error), true);
+  } finally {
+    googleLoginPending = false;
     $('#googleLoginButton').disabled = false;
   }
 });
@@ -362,6 +405,13 @@ $('#googleLoginButton').addEventListener('click', async () => {
 $('#syncToggle').addEventListener('change', async (event) => {
   state.enabled = event.target.checked;
   await clipBridge.setSync(state.enabled && state.channel?.state === 'joined');
+  if (state.channel?.state === 'joined') {
+    await state.channel.track({
+      deviceId: state.device.id, deviceName: state.device.name, model: state.device.model,
+      platform: state.device.platform, type: 'desktop', canReceive: state.enabled,
+      onlineAt: new Date().toISOString(),
+    });
+  }
   if (state.enabled) updatePresenceStatus();
   else {
     setBadge('일시 정지');
@@ -504,6 +554,6 @@ async function initialize() {
 
 initialize().catch((error) => showMessage(`앱을 시작하지 못했습니다: ${error.message}`, true));
 
-window.addEventListener('online', () => {
-  if (state.session) openAccountChannel(state.session).catch((error) => logEvent('reconnect-error', { message: error.message }));
-});
+window.addEventListener('online', recoverConnection);
+listen('app-resumed', recoverConnection).catch(() => {});
+setInterval(recoverConnection, 30_000);
