@@ -1,0 +1,20 @@
+.code-transfer-dialog { box-sizing:border-box; width:min(480px,calc(100vw - 32px)); max-height:calc(100vh - 32px); overflow:auto; border:1px solid #ccd5d5; border-radius:14px; padding:24px; color:#18232b; background:#fafcfb; font:14px/1.6 system-ui,sans-serif; }
+.code-transfer-dialog::backdrop { background:#15212b66; }
+.code-transfer-dialog h2 { font-size:21px; font-weight:500; margin:0 0 6px; }
+.code-transfer-dialog p { color:#607078; margin:8px 0 16px; }
+.code-transfer-dialog nav { display:flex; gap:8px; margin:16px 0; }
+.code-transfer-dialog nav button[aria-pressed="true"] { background:#d9efe8; border-color:#79b8a7; }
+.code-transfer-dialog button, #codeTransferButton { border:1px solid #c8d4d3; background:#fff; color:#19362f; border-radius:8px; padding:9px 13px; font:inherit; cursor:pointer; }
+.code-transfer-dialog button:disabled { opacity:.5; cursor:wait; }
+.code-transfer-dialog button:hover, #codeTransferButton:hover { background:#e7f4f0; }
+.code-transfer-dialog label { display:block; }
+.code-transfer-dialog input,.code-transfer-dialog textarea { box-sizing:border-box; width:100%; border:1px solid #bccac8; border-radius:8px; background:white; color:#18232b; padding:10px; margin:6px 0 12px; font:inherit; }
+.code-transfer-dialog textarea { resize:vertical; }
+.code-transfer-dialog output { display:block; font-size:26px; letter-spacing:2px; margin:12px 0; overflow-wrap:anywhere; }
+.code-transfer-dialog pre { white-space:pre-wrap; overflow-wrap:anywhere; max-height:180px; overflow:auto; font:inherit; background:#edf3f0; border-radius:8px; padding:12px; }
+.code-transfer-dialog .code-transfer-note { font-size:12px; }
+.code-transfer-close { float:right; }
+.code-transfer-dialog [hidden] { display:none !important; }
+#codeTransferButton { margin:8px 0; font-size:13px; }
+.controls { gap:12px; flex-wrap:wrap; }
+.mobile-meta { flex-wrap:wrap; }

@@ -6,6 +6,7 @@ import { openUrl } from '@tauri-apps/plugin-opener';
 import { check } from '@tauri-apps/plugin-updater';
 import { relaunch } from '@tauri-apps/plugin-process';
 import { setupEmailLogin } from '../site/email-login.js';
+import { setupCodeTransfer } from '../site/code-transfer.js';
 import { withTimeout, needsReconnect, validClipboardPayload } from './desktop-recovery.js';
 
 const clipBridge = {
@@ -488,6 +489,7 @@ $('#downloadFileButton').addEventListener('click', async () => {
 });
 
 clipBridge.onFileProgress(({ uploadedBytes, totalBytes }) => {
+  if (state.codeUploading) return;
   const percent = Math.min(100, Math.round((uploadedBytes / totalBytes) * 100));
   $('#sendFileButton').textContent = `업로드 ${percent}%`;
   $('#fileTransferStatus').textContent = `${formatBytes(uploadedBytes)} / ${formatBytes(totalBytes)}`;
@@ -522,6 +524,22 @@ async function initialize() {
     auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
   });
   setupEmailLogin({ client: state.supabase, onSession: showSignedIn, showMessage });
+  setupCodeTransfer({
+    getClient: () => state.supabase,
+    copyText: async (text) => {
+      const result = await invoke('copy_code_text', { text });
+      if (!result.ok) throw new Error(result.error || '복사하지 못했어요.');
+    },
+    uploadFile: async () => {
+      if (state.codeUploading || $('#sendFileButton').disabled) throw new Error('진행 중인 파일 업로드를 기다려주세요.');
+      const { data: { session } } = await state.supabase.auth.getSession();
+      if (!session) throw new Error('다시 로그인하세요.');
+      state.codeUploading = true;
+      try { return await clipBridge.chooseAndUploadFile(session.access_token, state.device.id); }
+      finally { state.codeUploading = false; }
+    },
+    downloadFile: (shareId) => invoke('download_code_transfer', { shareId }),
+  });
   clipBridge.onAuthCallback(handleAuthCallback).catch((error) => showMessage(`로그인 연결을 준비하지 못했습니다: ${error.message}`, true));
   state.supabase.auth.onAuthStateChange((event, session) => {
     if (event === 'SIGNED_OUT') {

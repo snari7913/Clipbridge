@@ -201,8 +201,20 @@ fn set_sync(enabled: bool, state: State<'_, AppState>) -> Value {
 
 #[tauri::command]
 async fn apply_remote_text(text: String, app: AppHandle) -> Value {
+    write_clipboard_text(text, app, true).await
+}
+
+#[tauri::command]
+async fn copy_code_text(text: String, app: AppHandle) -> Value {
+    if app.state::<AppState>().access_token.lock().unwrap_or_else(|e| e.into_inner()).is_none() {
+        return serde_json::json!({ "ok": false, "error": "먼저 로그인하세요." });
+    }
+    write_clipboard_text(text, app, false).await
+}
+
+async fn write_clipboard_text(text: String, app: AppHandle, require_sync: bool) -> Value {
     let state = app.state::<AppState>();
-    if !state.sync_enabled.load(Ordering::Relaxed) || text.is_empty() || text.len() > 1_000_000 {
+    if (require_sync && !state.sync_enabled.load(Ordering::Relaxed)) || text.is_empty() || text.len() > 1_000_000 {
         return serde_json::json!({ "ok": false });
     }
     let remote_text = state.remote_text.clone();
@@ -210,7 +222,7 @@ async fn apply_remote_text(text: String, app: AppHandle) -> Value {
     drop(state);
     let result = tauri::async_runtime::spawn_blocking(move || {
         let mut remote = remote_text.lock().unwrap_or_else(|error| error.into_inner());
-        if !enabled.load(Ordering::Relaxed) { return Err("동기화가 일시 정지됐습니다.".to_string()); }
+        if require_sync && !enabled.load(Ordering::Relaxed) { return Err("동기화가 일시 정지됐습니다.".to_string()); }
         reliability::retry_transient(
             || arboard::Clipboard::new().and_then(|mut clipboard| clipboard.set_text(text.clone())),
             |error| matches!(error, arboard::Error::ClipboardOccupied), thread::sleep,
@@ -407,16 +419,33 @@ async fn download_transfer(
         "action": "download", "transferId": transfer_id,
     })).await?;
     let download: DownloadResponse = response.json().await.map_err(|error| error.to_string())?;
-    let url = reqwest::Url::parse(&download.url).map_err(|_| "잘못된 다운로드 주소입니다.".to_string())?;
+    open_file_download(&app, download.url)
+}
+
+#[tauri::command]
+async fn download_code_transfer(app: AppHandle, share_id: String) -> Result<(), String> {
+    let token = app.state::<AppState>().access_token.lock()
+        .unwrap_or_else(|e| e.into_inner()).clone().ok_or("먼저 로그인하세요.")?;
+    let response = reqwest::Client::new()
+        .post("https://clipbridge.duckdns.org/api/code-download")
+        .bearer_auth(token).json(&serde_json::json!({"shareId":share_id}))
+        .timeout(Duration::from_secs(30)).send().await.map_err(|_| "다운로드 서버에 연결하지 못했어요.")?;
+    if !response.status().is_success() { return Err("코드가 만료됐거나 파일을 받을 수 없어요.".into()); }
+    let download: DownloadResponse = response.json().await.map_err(|_| "다운로드 응답을 확인하지 못했어요.")?;
+    open_file_download(&app, download.url)
+}
+
+fn open_file_download(app: &AppHandle, download_url: String) -> Result<(), String> {
+    let url = reqwest::Url::parse(&download_url).map_err(|_| "잘못된 다운로드 주소입니다.".to_string())?;
     let host = url.host_str().unwrap_or_default();
     if url.scheme() != "https" || !host.ends_with(".r2.cloudflarestorage.com") {
         return Err("허용되지 않은 다운로드 주소입니다.".into());
     }
     #[cfg(windows)]
     {
-        if windows_support::open_https(&download.url).is_ok() { return Ok(()); }
+        if windows_support::open_https(&download_url).is_ok() { return Ok(()); }
     }
-    app.opener().open_url(download.url, None::<&str>).map_err(|error| error.to_string())
+    app.opener().open_url(download_url, None::<&str>).map_err(|error| error.to_string())
 }
 
 fn start_clipboard_monitor(
@@ -542,6 +571,8 @@ pub fn run() {
             set_access_token,
             set_sync,
             apply_remote_text,
+              copy_code_text,
+              download_code_transfer,
             log_event,
             open_auth_browser,
             choose_and_upload_file,

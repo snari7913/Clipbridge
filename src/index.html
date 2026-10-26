@@ -6,6 +6,7 @@
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://*.supabase.co wss://*.supabase.co; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:" />
     <title>Clipbridge</title>
     <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="code-transfer.css" />
   </head>
   <body>
     <div class="window-drag-region" aria-hidden="true"></div>
@@ -79,6 +80,7 @@
             <span><strong>클립보드 동기화</strong><small>텍스트를 복사하면 로그인한 다른 기기로 전송</small></span>
             <input id="syncToggle" type="checkbox" checked /><i></i>
           </label>
+          <button id="codeTransferButton" type="button">코드로 전송하기</button>
           <button id="logoutButton" class="quiet" type="button">로그아웃</button>
         </footer>
         <section class="file-transfer">

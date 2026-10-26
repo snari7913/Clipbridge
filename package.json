@@ -1,14 +1,14 @@
 {
   "name": "clipbridge",
   "productName": "Clipbridge",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "Account-based clipboard sync for Windows and macOS",
   "type": "module",
   "scripts": {
     "build:renderer": "esbuild src/renderer.js --bundle --format=iife --platform=browser --outfile=src/renderer.bundle.js && esbuild site/app-src.js --bundle --format=iife --platform=browser --outfile=site/app/app.bundle.js",
     "dev": "tauri dev",
     "start": "tauri dev",
-    "check": "node --check src/renderer.js && node --check site/app-src.js && node --check site/app/sw.js && node --check site/netlify/functions/files.mjs && node --test test/*.test.mjs && cargo check --manifest-path src-tauri/Cargo.toml",
+    "check": "node --check src/renderer.js && node --check site/app-src.js && node --check site/code-transfer.js && node --check site/app/sw.js && node --check site/netlify/functions/files.mjs && node --check site/netlify/functions/code-download.mjs && node --test test/*.test.mjs && cargo check --manifest-path src-tauri/Cargo.toml",
     "build": "tauri build",
     "build:mac": "tauri build --bundles app,dmg",
     "build:win": "tauri build --bundles nsis"

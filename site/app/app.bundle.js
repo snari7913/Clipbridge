@@ -2490,7 +2490,7 @@ Suggested solution: ${env.workaround}`;
         }).map((bind) => {
           if (typeof handledPayload === "object" && "ids" in handledPayload) {
             const postgresChanges = handledPayload.data;
-            const { schema, table, commit_timestamp, type: type2, errors } = postgresChanges;
+            const { schema, table, commit_timestamp, type: type2, errors: errors2 } = postgresChanges;
             const enrichedPayload = {
               schema,
               table,
@@ -2498,7 +2498,7 @@ Suggested solution: ${env.workaround}`;
               eventType: type2,
               new: {},
               old: {},
-              errors
+              errors: errors2
             };
             handledPayload = Object.assign(Object.assign({}, enrichedPayload), this._getPayloadRecords(postgresChanges));
           }
@@ -7108,20 +7108,20 @@ Option 2: Install and provide the "ws" package:
         if (this.broadcastChannel && broadcast) {
           this.broadcastChannel.postMessage({ event, session });
         }
-        const errors = [];
+        const errors2 = [];
         const promises = Array.from(this.stateChangeEmitters.values()).map(async (x) => {
           try {
             await x.callback(event, session);
           } catch (e) {
-            errors.push(e);
+            errors2.push(e);
           }
         });
         await Promise.all(promises);
-        if (errors.length > 0) {
-          for (let i = 0; i < errors.length; i += 1) {
-            console.error(errors[i]);
+        if (errors2.length > 0) {
+          for (let i = 0; i < errors2.length; i += 1) {
+            console.error(errors2[i]);
           }
-          throw errors[0];
+          throw errors2[0];
         }
       } finally {
         this._debug(debugName, "end");
@@ -8002,6 +8002,164 @@ Option 2: Install and provide the "ws" package:
     return reset;
   }
 
+  // site/code-transfer.js
+  var errors = {
+    unauthorized: "\uB85C\uADF8\uC778\uD55C \uB4A4 \uB2E4\uC2DC \uC2DC\uB3C4\uD558\uC138\uC694.",
+    rate_limited: "\uC694\uCCAD\uC774 \uB9CE\uC544\uC694. 1\uBD84 \uB4A4 \uB2E4\uC2DC \uC2DC\uB3C4\uD558\uC138\uC694.",
+    invalid_text: "\uBCF4\uB0BC \uAE00\uC744 \uC785\uB825\uD558\uC138\uC694. \uCD5C\uB300 64KB\uAE4C\uC9C0 \uBCF4\uB0BC \uC218 \uC788\uC5B4\uC694.",
+    code_not_available: "\uCF54\uB4DC\uB97C \uD655\uC778\uD558\uC138\uC694. \uB9CC\uB8CC\uB410\uAC70\uB098 \uB2E4\uB978 \uC0AC\uB78C\uC774 \uBC1B\uC740 \uCF54\uB4DC\uC77C \uC218 \uC788\uC5B4\uC694.",
+    pro_required: "\uD30C\uC77C \uBCF4\uB0B4\uAE30\uB294 Pro \uACC4\uC815\uC5D0\uC11C \uC0AC\uC6A9\uD560 \uC218 \uC788\uC5B4\uC694.",
+    file_unavailable: "\uD30C\uC77C\uC744 \uC0AC\uC6A9\uD560 \uC218 \uC5C6\uC5B4\uC694. \uBCF4\uB0B4\uB294 \uC0AC\uB78C\uC5D0\uAC8C \uB2E4\uC2DC \uC694\uCCAD\uD558\uC138\uC694."
+  };
+  function setupCodeTransfer({ getClient, uploadFile, copyText, downloadFile }) {
+    const button = document.querySelector("#codeTransferButton");
+    const dialog = document.createElement("dialog");
+    dialog.className = "code-transfer-dialog";
+    dialog.ariaLabel = "\uCF54\uB4DC\uB85C \uC804\uC1A1\uD558\uAE30";
+    dialog.innerHTML = `<form method="dialog" class="code-transfer-close"><button aria-label="\uB2EB\uAE30">\uB2EB\uAE30</button></form>
+ <h2 id="codeTransferTitle">\uCF54\uB4DC\uB85C \uC804\uC1A1\uD558\uAE30</h2><p>\uB2E4\uB978 \uACC4\uC815\uC73C\uB85C \uB85C\uADF8\uC778\uD55C \uCE5C\uAD6C\uC640 \uC8FC\uACE0\uBC1B\uC73C\uC138\uC694.</p>
+ <nav><button type="button" data-mode="send" aria-pressed="true">\uBCF4\uB0B4\uAE30</button><button type="button" data-mode="receive" aria-pressed="false">\uBC1B\uAE30</button></nav>
+ <section data-panel="send"><label>\uBCF4\uB0BC \uD14D\uC2A4\uD2B8<textarea rows="4" maxlength="65536" placeholder="\uCE5C\uAD6C\uC5D0\uAC8C \uBCF4\uB0BC \uAE00\uC744 \uC785\uB825\uD558\uC138\uC694"></textarea></label>
+ <button type="button" data-action="create_text">\uD14D\uC2A4\uD2B8 \uCF54\uB4DC \uB9CC\uB4E4\uAE30</button>
+ <button type="button" data-action="create_file">\uD30C\uC77C \uC120\uD0DD\uD558\uACE0 \uCF54\uB4DC \uB9CC\uB4E4\uAE30 \xB7 Pro</button>
+ <p class="code-transfer-note">\uCF54\uB4DC\uB294 10\uBD84 \uB3D9\uC548 \uC720\uD6A8\uD574\uC694. \uD14D\uC2A4\uD2B8\uB294 \uC804\uB2EC\uC744 \uC704\uD574 \uC11C\uBC84\uC5D0 \uC784\uC2DC \uBCF4\uAD00\uB3FC\uC694. \uCF54\uB4DC\uB97C \uC544\uB294 \uC0AC\uB78C\uC774 \uBC1B\uC744 \uC218 \uC788\uC73C\uB2C8 \uCE5C\uAD6C\uC5D0\uAC8C\uB9CC \uC54C\uB824\uC8FC\uC138\uC694.</p>
+ <output></output><button type="button" data-action="copy_code" hidden>\uCF54\uB4DC \uBCF5\uC0AC</button><button type="button" data-action="cancel" hidden>\uCF54\uB4DC \uCDE8\uC18C</button></section>
+ <section data-panel="receive" hidden><label>\uCE5C\uAD6C\uAC00 \uC54C\uB824\uC900 \uCF54\uB4DC<input autocomplete="off" spellcheck="false" maxlength="13" placeholder="ABC123-DEF456" /></label>
+ <button type="button" data-action="claim">\uBC1B\uAE30</button><pre hidden></pre><button type="button" data-action="copy_text" hidden>\uBC1B\uC740 \uD14D\uC2A4\uD2B8 \uBCF5\uC0AC</button><button type="button" data-action="download" hidden>\uD30C\uC77C \uB2E4\uC6B4\uB85C\uB4DC</button></section>
+ <p role="status" aria-live="polite"></p>`;
+    document.body.append(dialog);
+    const el = (s) => dialog.querySelector(s);
+    el('[data-action="create_file"]').hidden = !uploadFile;
+    let share, received, generation = 0, busy = false;
+    const status = (message) => {
+      el('[role="status"]').textContent = message;
+    };
+    async function rpc(action, values = {}) {
+      const client = getClient();
+      const { data: { session }, error } = await client.auth.getSession();
+      if (error || !session) throw new Error(errors.unauthorized);
+      const { data, error: rpcError } = await client.rpc("code_transfer_action", { p_action: action, ...values }).abortSignal(AbortSignal.timeout(15e3));
+      if (rpcError) throw new Error("\uC11C\uBC84\uC5D0 \uC5F0\uACB0\uD558\uC9C0 \uBABB\uD588\uC5B4\uC694. \uC7A0\uC2DC \uD6C4 \uB2E4\uC2DC \uC2DC\uB3C4\uD558\uC138\uC694.");
+      if (!data?.ok) throw new Error(errors[data?.error] || "\uC804\uC1A1\uD558\uC9C0 \uBABB\uD588\uC5B4\uC694. \uB2E4\uC2DC \uC2DC\uB3C4\uD558\uC138\uC694.");
+      return data;
+    }
+    const reset = () => {
+      generation++;
+      share = null;
+      received = null;
+      busy = false;
+      el("textarea").value = "";
+      el("input").value = "";
+      el("output").textContent = "";
+      el("pre").textContent = "";
+      for (const action of ["copy_code", "cancel", "copy_text", "download"]) el(`[data-action="${action}"]`).hidden = true;
+      el("pre").hidden = true;
+      status("");
+      dialog.querySelectorAll("button").forEach((b) => {
+        b.disabled = false;
+      });
+    };
+    button.addEventListener("click", async () => {
+      const { data } = await getClient().auth.getSession();
+      if (!data.session) return;
+      reset();
+      dialog.showModal();
+    });
+    dialog.addEventListener("close", reset);
+    getClient().auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_OUT") {
+        dialog.close();
+        reset();
+      }
+    });
+    dialog.addEventListener("click", async (event) => {
+      const b = event.target.closest("button");
+      if (!b) return;
+      if (b.dataset.mode) {
+        dialog.querySelectorAll("[data-panel]").forEach((p) => {
+          p.hidden = p.dataset.panel !== b.dataset.mode;
+        });
+        dialog.querySelectorAll("[data-mode]").forEach((tab) => tab.setAttribute("aria-pressed", String(tab === b)));
+        return;
+      }
+      const action = b.dataset.action;
+      if (!action || busy) return;
+      const current = generation;
+      busy = true;
+      b.disabled = true;
+      status("\uCC98\uB9AC \uC911\u2026");
+      try {
+        if (action === "copy_code") {
+          await copyText(share.code);
+          status("\uCF54\uB4DC\uB97C \uBCF5\uC0AC\uD588\uC5B4\uC694. \uCE5C\uAD6C\uC5D0\uAC8C \uC54C\uB824\uC8FC\uC138\uC694.");
+        } else if (action === "copy_text") {
+          await copyText(received.text);
+          status("\uBCF5\uC0AC\uD588\uC5B4\uC694. \uC6D0\uD558\uB294 \uACF3\uC5D0 \uBD99\uC5EC\uB123\uC73C\uC138\uC694.");
+        } else if (action === "download") {
+          await downloadFile(received.shareId);
+          status("\uD30C\uC77C \uB2E4\uC6B4\uB85C\uB4DC\uB97C \uC5F4\uC5C8\uC5B4\uC694.");
+        } else if (action === "cancel") {
+          await rpc("cancel", { p_share_id: share.shareId });
+          if (current === generation) reset();
+        } else {
+          let values = {};
+          if (action === "create_text") values.p_text = el("textarea").value;
+          if (action === "create_file") {
+            status("\uD30C\uC77C\uC744 \uC5C5\uB85C\uB4DC\uD558\uACE0 \uC788\uC5B4\uC694\u2026");
+            const file = await uploadFile();
+            if (current !== generation) return;
+            if (!file) {
+              status("\uD30C\uC77C \uC120\uD0DD\uC744 \uCDE8\uC18C\uD588\uC5B4\uC694.");
+              return;
+            }
+            values.p_transfer_id = file.id;
+          }
+          if (action === "claim") {
+            values.p_code = el("input").value.trim();
+            received = null;
+            el("pre").textContent = "";
+            el("pre").hidden = true;
+            el('[data-action="copy_text"]').hidden = true;
+            el('[data-action="download"]').hidden = true;
+          }
+          if (action.startsWith("create") && share) {
+            await rpc("cancel", { p_share_id: share.shareId });
+            if (current !== generation) return;
+            share = null;
+            el("output").textContent = "";
+            el('[data-action="copy_code"]').hidden = true;
+            el('[data-action="cancel"]').hidden = true;
+          }
+          const result = await rpc(action, values);
+          if (current !== generation) return;
+          if (action.startsWith("create")) {
+            share = result;
+            share.code = result.code.slice(0, 6) + "-" + result.code.slice(6);
+            el("output").textContent = share.code;
+            el('[data-action="copy_code"]').hidden = false;
+            el('[data-action="cancel"]').hidden = false;
+            status(`\uCF54\uB4DC\uAC00 \uC900\uBE44\uB410\uC5B4\uC694. ${new Date(result.expiresAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}\uAE4C\uC9C0 \uBC1B\uC744 \uC218 \uC788\uC5B4\uC694.`);
+          } else {
+            received = result;
+            el("pre").hidden = false;
+            el("pre").textContent = result.file ? `${result.file.name} \xB7 ${(result.file.size / 1024 / 1024).toFixed(1)} MB` : result.text;
+            el('[data-action="copy_text"]').hidden = !!result.file;
+            el('[data-action="download"]').hidden = !result.file;
+            status("\uBC1B\uC558\uC5B4\uC694. \uC544\uB798 \uBC84\uD2BC\uC73C\uB85C \uBCF5\uC0AC\uD558\uAC70\uB098 \uB2E4\uC6B4\uB85C\uB4DC\uD558\uC138\uC694.");
+          }
+        }
+      } catch (error) {
+        if (current === generation) status(error.message || (typeof error === "string" ? error : "\uCC98\uB9AC\uD558\uC9C0 \uBABB\uD588\uC5B4\uC694. \uB2E4\uC2DC \uC2DC\uB3C4\uD558\uC138\uC694."));
+      } finally {
+        if (current === generation) {
+          busy = false;
+          b.disabled = false;
+        }
+      }
+    });
+    return { close: () => dialog.close() };
+  }
+
   // site/app-src.js
   var SUPABASE_URL = "https://mlhnaizofrknrydaxpuo.supabase.co";
   var SUPABASE_KEY = "sb_publishable_PyeNPMJ28i0t-8iBhcvTAQ_T1Hgin5K";
@@ -8019,6 +8177,25 @@ Option 2: Install and provide the "ws" package:
   }
   var supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
     auth: { flowType: "pkce", persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+  });
+  setupCodeTransfer({
+    getClient: () => supabase,
+    copyText: (text) => navigator.clipboard.writeText(text),
+    downloadFile: async (shareId) => {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) throw new Error("\uB2E4\uC2DC \uB85C\uADF8\uC778\uD558\uC138\uC694.");
+      const response = await fetch("/api/code-download", {
+        method: "POST",
+        headers: { authorization: `Bearer ${session.access_token}`, "content-type": "application/json" },
+        body: JSON.stringify({ shareId }),
+        signal: AbortSignal.timeout(3e4)
+      });
+      const data = await response.json();
+      if (!response.ok || !data.url) throw new Error("\uB2E4\uC6B4\uB85C\uB4DC\uD558\uC9C0 \uBABB\uD588\uC5B4\uC694. \uCF54\uB4DC\uAC00 \uB9CC\uB8CC\uB410\uB294\uC9C0 \uD655\uC778\uD558\uC138\uC694.");
+      const url = new URL(data.url);
+      if (url.protocol !== "https:" || !url.hostname.endsWith(".r2.cloudflarestorage.com")) throw new Error("\uB2E4\uC6B4\uB85C\uB4DC \uC8FC\uC18C\uB97C \uD655\uC778\uD558\uC9C0 \uBABB\uD588\uC5B4\uC694.");
+      window.location.assign(url.href);
+    }
   });
   function getDeviceId() {
     let id = localStorage.getItem("clipbridge-device-id");

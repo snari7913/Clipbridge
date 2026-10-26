@@ -1,5 +1,6 @@
 import { createClient } from '../node_modules/@supabase/supabase-js/dist/module/index.js';
 import { setupEmailLogin } from './email-login.js';
+import { setupCodeTransfer } from './code-transfer.js';
 
 const SUPABASE_URL = 'https://mlhnaizofrknrydaxpuo.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_PyeNPMJ28i0t-8iBhcvTAQ_T1Hgin5K';
@@ -17,6 +18,23 @@ async function acknowledge(payload, copied) {
 }
 const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+});
+setupCodeTransfer({
+  getClient: () => supabase,
+  copyText: (text) => navigator.clipboard.writeText(text),
+  downloadFile: async (shareId) => {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) throw new Error('다시 로그인하세요.');
+    const response = await fetch('/api/code-download', {
+      method: 'POST', headers: { authorization: `Bearer ${session.access_token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ shareId }), signal: AbortSignal.timeout(30000),
+    });
+    const data = await response.json();
+    if (!response.ok || !data.url) throw new Error('다운로드하지 못했어요. 코드가 만료됐는지 확인하세요.');
+    const url = new URL(data.url);
+    if (url.protocol !== 'https:' || !url.hostname.endsWith('.r2.cloudflarestorage.com')) throw new Error('다운로드 주소를 확인하지 못했어요.');
+    window.location.assign(url.href);
+  },
 });
 
 function getDeviceId() {

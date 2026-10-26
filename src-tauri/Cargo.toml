@@ -1,6 +1,6 @@
 [package]
 name = "clipbridge"
-version = "0.3.2"
+version = "0.3.3"
 description = "Native clipboard sync for Windows and macOS"
 authors = ["Clipbridge"]
 edition = "2024"
@@ -29,4 +29,4 @@ tauri-plugin-updater = "2.12.0"
 uuid = { version = "1.18.1", features = ["v4"] }
 
 [target.'cfg(windows)'.dependencies]
-tauri = { version = "2.12.1", features = ["tray-icon"] }
+tauri = { version = "2.12.1", features = ["macos-private-api", "tray-icon"] }
