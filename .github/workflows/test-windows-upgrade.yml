@@ -1,0 +1,23 @@
+name: Test installed Windows upgrade
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  upgrade:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Upgrade installed 0.3.2 using the native updater
+        shell: pwsh
+        run: .github/scripts/windows-update-integration.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Windows-native-upgrade-result
+          path: ${{ runner.temp }}/windows-upgrade-result.json
+          if-no-files-found: ignore
