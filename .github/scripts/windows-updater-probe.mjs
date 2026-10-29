@@ -2,15 +2,22 @@ import { writeFileSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
 const output = process.argv[2];
 let target;
+let lastError = '';
+let observedTargets = [];
 for (let attempt = 0; attempt < 60; attempt++) {
   try {
     const pages = await (await fetch('http://127.0.0.1:9222/json/list')).json();
-    target = pages.find(p => p.type === 'page' && p.url.includes('tauri.localhost'));
+    observedTargets = pages.map(p => ({type:p.type,url:p.url}));
+    target = pages.find(p => p.webSocketDebuggerUrl && p.url.includes('tauri'))
+      || pages.find(p => p.webSocketDebuggerUrl && p.type !== 'browser');
     if (target) break;
-  } catch {}
+  } catch (error) { lastError = error.message; }
   await delay(500);
 }
-if (!target) throw new Error('Installed app WebView did not expose its local test endpoint');
+if (!target) {
+  writeFileSync(output,JSON.stringify({stage:'connect',lastError,observedTargets},null,2));
+  throw new Error('Installed app WebView did not expose its local test endpoint: '+lastError);
+}
 const ws = new WebSocket(target.webSocketDebuggerUrl);
 await new Promise((resolve, reject) => { ws.addEventListener('open', resolve, {once:true}); ws.addEventListener('error', reject, {once:true}); });
 const result = await new Promise((resolve, reject) => {
