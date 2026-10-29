@@ -45,7 +45,11 @@
 
 Pro 계정은 기존처럼 최대 2GB 파일을 보낼 수 있고, 연결된 상대는 Pro 가입 없이 그 파일을 받을 수 있습니다. 상대에게 전체 파일 목록을 공개하지 않고, 이 연결에서 명시적으로 보낸 파일에만 접근을 허용합니다. 파일은 24시간 보관되며 연결을 해제하면 새 다운로드 URL 발급 권한도 사라집니다. 이미 발급한 다운로드 URL은 최대 5분 동안 유효합니다.
 
+상대 기기가 잠시 오프라인이어서 알림을 놓친 경우에도, 연결이 유지되어 있으면 재접속 시 마지막으로 공유한 파일을 다시 표시합니다.
+
 배포 시 위 SQL과 클라이언트 업데이트 외에 Netlify의 `site/netlify/functions/files.mjs`도 함께 배포해야 합니다. 실제 프로젝트에 SQL을 적용하기 전에는 임시 코드 발급과 연결이 동작하지 않습니다.
+
+배포 후 `/api/health`에서 앱 버전, 배포 커밋, 파일 저장소 설정 여부를 확인할 수 있습니다. 이 경로는 인증 정보나 저장소 키를 반환하지 않습니다. 데스크톱 CI는 Windows 설치 파일과 Apple Silicon macOS DMG를 생성합니다. 기존 업데이터의 개인 서명 키가 없는 빌드에서는 자동 업데이트 목록을 변경하지 않고 수동 설치 파일만 배포합니다.
 
 개발 검증:
 
@@ -102,7 +106,11 @@ Windows 컴퓨터에서 저장소를 내려받은 뒤 `build-windows.bat`을 더
 4. 각 `.sig` 파일의 전체 내용을 `site/updates/latest.json`의 해당 플랫폼 항목에 넣고 URL을 R2 공개 URL로 지정합니다.
 5. 사이트를 Netlify에 다시 배포합니다.
 
-개인 서명 키는 절대 GitHub, Netlify 또는 R2에 업로드하지 마세요. `/Users/isfp/.clipbridge/clipbridge-updater.key`를 별도의 안전한 저장소에 백업해야 합니다.
+개인 서명 키는 저장소 파일이나 Netlify/R2의 공개 경로에 업로드하지 마세요. `/Users/isfp/.clipbridge/clipbridge-updater.key`를 별도의 안전한 저장소에 백업해야 합니다.
+
+GitHub에서 자동 업데이트를 배포하려면 같은 개인 키를 저장소의 암호화된 Actions Secret `TAURI_SIGNING_PRIVATE_KEY`에 등록합니다. 암호가 있는 키는 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`도 등록합니다. 새 키를 만들면 기존 설치 앱이 업데이트를 신뢰하지 않으므로 원래 키를 사용해야 합니다.
+
+`Check updater signing` 워크플로는 키의 존재와 기존 공개 키와의 일치를 확인합니다. 확인 후 `Build desktop apps`를 수동 실행하며 `publish_updates`를 켜면 양 플랫폼의 서명된 업데이트 파일을 생성합니다. 게시 작업은 두 파일의 서명을 기존 공개 키로 검증한 다음에만 `site/updates/<버전>/`과 `latest.json`을 갱신합니다. 연결된 Netlify 사이트에서 이 커밋을 배포하면 앱 상단의 업데이트 버튼이 활성화됩니다. 키가 없거나 서명이 다르면 업데이트 목록을 변경하지 않습니다.
 
 ## 보안 메모
 
