@@ -329,7 +329,13 @@ async function openAccountChannel(session) {
         if (generation !== channelGeneration) return;
         await clipBridge.setSync(state.enabled);
         updatePresenceStatus();
-        if (friend) return;
+        if (friend) {
+          const { data: transfers } = await state.supabase.rpc('get_friend_files', {
+            p_connection_id: friend.id, p_device_id: state.device.id,
+          });
+          if (generation === channelGeneration && transfers?.[0]) showReceivedFile(transfers[0], '연결한 기기');
+          return;
+        }
         const { data: transfers } = await state.supabase.from('file_transfers')
           .select('id,file_name,mime_type,size_bytes,expires_at')
           .eq('status', 'ready').gt('expires_at', new Date().toISOString())

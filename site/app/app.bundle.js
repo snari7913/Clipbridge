@@ -8308,7 +8308,14 @@ Option 2: Install and provide the "ws" package:
         setPill("\uC218\uC2E0 \uC900\uBE44\uB428", true);
         $("#receiverTitle").textContent = "\uD074\uB9BD\uBCF4\uB4DC \uAE30\uB2E4\uB9AC\uB294 \uC911";
         updatePeers();
-        if (friend) return;
+        if (friend) {
+          const { data: transfers2 } = await supabase.rpc("get_friend_files", {
+            p_connection_id: friend.id,
+            p_device_id: state.deviceId
+          });
+          if (generation === channelGeneration && transfers2?.[0]) receiveFile({ transfer: transfers2[0], deviceId: friend.peer_device_id });
+          return;
+        }
         const { data: transfers } = await supabase.from("file_transfers").select("id,file_name,mime_type,size_bytes,expires_at").eq("status", "ready").gt("expires_at", (/* @__PURE__ */ new Date()).toISOString()).order("created_at", { ascending: false }).limit(1);
         if (generation === channelGeneration && transfers?.[0]) receiveFile({ transfer: transfers[0] });
       } else if (["CHANNEL_ERROR", "TIMED_OUT", "CLOSED"].includes(status)) {

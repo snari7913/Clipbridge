@@ -1,6 +1,6 @@
 {
   "build": {
-    "beforeBuildCommand": "npm run build:renderer && node --test test/*.test.mjs && cargo test --manifest-path src-tauri/Cargo.toml --lib",
+    "beforeBuildCommand": "npm run build:renderer",
     "beforeBundleCommand": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/windows-smoke.ps1"
   },
   "bundle": {

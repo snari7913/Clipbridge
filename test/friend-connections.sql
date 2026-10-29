@@ -103,6 +103,8 @@ begin
   perform set_config('request.jwt.claim.sub', guest_id::text, true);
   select count(*) into n from public.file_transfers; assert n = 1;
   assert public.can_download_friend_file(transfer_id);
+  select count(*) into n from public.get_friend_files(connection_id, 'guest-device'); assert n = 1;
+  select count(*) into n from public.get_friend_files(connection_id, 'wrong-device'); assert n = 0;
   assert not public.can_download_friend_file(other_file_id);
   update public.file_transfers set status = 'failed' where id = transfer_id;
   get diagnostics n = row_count; assert n = 0;
@@ -115,6 +117,7 @@ begin
   perform public.disconnect_friend(connection_id, 'guest-device');
   assert not public.can_access_friend_topic('friend:' || connection_id);
   assert not public.can_download_friend_file(transfer_id);
+  select count(*) into n from public.get_friend_files(connection_id, 'guest-device'); assert n = 0;
   select count(*) into n from public.file_transfers; assert n = 0;
   -- Expired invitations cannot be redeemed.
   perform set_config('request.jwt.claim.sub', owner_id::text, true);

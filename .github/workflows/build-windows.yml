@@ -2,6 +2,11 @@ name: Build desktop apps
 
 on:
   workflow_dispatch:
+    inputs:
+      publish_updates:
+        description: Build signed packages and publish the automatic update manifest
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
@@ -28,6 +33,8 @@ jobs:
           node-version: 24
       - name: Test codes and file access in an isolated database
         run: node scripts/test-friend-connections.mjs "$(pg_config --bindir)"
+      - name: Test updater signature verification and publication guards
+        run: sudo apt-get update && sudo apt-get install -y minisign && python3 test/test_prepare_updates.py
 
   build-desktop:
     strategy:
@@ -41,6 +48,7 @@ jobs:
             platform: macos-arm64
             target: aarch64-apple-darwin
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -54,24 +62,71 @@ jobs:
         with:
           workspaces: src-tauri
       - run: npm ci
+      - name: Require original updater signing key
+        if: inputs.publish_updates
+        shell: bash
+        env:
+          SIGNING_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: test -n "$SIGNING_KEY" || { echo 'Configure the original TAURI_SIGNING_PRIVATE_KEY repository secret first.'; exit 1; }
       - name: Read release version
         shell: bash
         run: node -e "require('fs').appendFileSync(process.env.GITHUB_ENV, 'CLIPBRIDGE_VERSION=' + require('./package.json').version + '\n')"
-      - name: Test and build Windows installer
+      - name: Test Windows
         if: matrix.platform == 'windows'
+        run: node --test test/*.test.mjs && cargo test --locked --manifest-path src-tauri/Cargo.toml --lib
+      - name: Test and build Windows installer
+        if: matrix.platform == 'windows' && !inputs.publish_updates
         run: npx tauri build --bundles nsis --config src-tauri/tauri.windows-ci.conf.json
+      - name: Build signed Windows updater
+        if: matrix.platform == 'windows' && inputs.publish_updates
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: npx tauri build --bundles nsis --config src-tauri/tauri.windows-ci.conf.json --config '{"bundle":{"createUpdaterArtifacts":true}}'
       - name: Test macOS
         if: matrix.platform == 'macos-arm64'
         run: node --test test/*.test.mjs && cargo test --locked --manifest-path src-tauri/Cargo.toml --lib
       - name: Build Apple Silicon app and DMG
-        if: matrix.platform == 'macos-arm64'
+        if: matrix.platform == 'macos-arm64' && !inputs.publish_updates
         # The original private key is required to publish signed automatic
         # updates. This manual installer preserves the app's updater trust key.
         run: npx tauri build --target aarch64-apple-darwin --bundles app,dmg --config '{"bundle":{"createUpdaterArtifacts":false}}'
+      - name: Build signed Apple Silicon updater and DMG
+        if: matrix.platform == 'macos-arm64' && inputs.publish_updates
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: npx tauri build --target aarch64-apple-darwin --bundles app,dmg
       - uses: actions/upload-artifact@v4
         with:
           name: Clipbridge-${{ matrix.platform }}-${{ env.CLIPBRIDGE_VERSION }}
           path: |
-            src-tauri/target/release/bundle/nsis/*.exe
+            src-tauri/target/release/bundle/nsis/*.exe*
             src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.dmg
+            src-tauri/target/aarch64-apple-darwin/release/bundle/macos/*.app.tar.gz*
           if-no-files-found: error
+
+  publish-updates:
+    if: inputs.publish_updates
+    needs: [database-tests, build-desktop]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Clipbridge-*
+          path: /tmp/clipbridge-updaters
+      - run: sudo apt-get update && sudo apt-get install -y minisign
+      - name: Verify both packages against the installed app's public key
+        run: python3 scripts/prepare-updates.py /tmp/clipbridge-updaters
+      - name: Publish verified update files and manifest
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add site/updates site/platform.js site/index.html
+          git diff --cached --quiet && exit 0
+          git commit -m 'release: publish signed automatic update packages'
+          git pull --rebase origin main
+          git push origin HEAD:main

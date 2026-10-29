@@ -1,0 +1,90 @@
+"""Verify updater artifacts with the existing trust key before publishing."""
+import base64
+from datetime import datetime, timezone
+import json
+from pathlib import Path
+import plistlib
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+from urllib.parse import urlsplit
+
+
+def prepare(artifacts, root):
+    artifacts, root = Path(artifacts), Path(root)
+    version = json.loads((root / 'package.json').read_text())['version']
+    config = json.loads((root / 'src-tauri/tauri.conf.json').read_text())
+    if config['version'] != version:
+        raise ValueError('App and package versions differ')
+    updater = config['plugins']['updater']
+    public_key = base64.b64decode(updater['pubkey'], validate=True).decode().splitlines()[-1]
+    endpoint = urlsplit(updater['endpoints'][0])
+    if endpoint.scheme != 'https' or not endpoint.hostname:
+        raise ValueError('Updater endpoint must use HTTPS')
+    base_url = f'{endpoint.scheme}://{endpoint.netloc}{endpoint.path.rsplit("/", 1)[0]}'
+    choices = {
+        'windows-x86_64': list(artifacts.rglob(f'*{version}*x64*setup.exe')),
+        'darwin-aarch64': list(artifacts.rglob('*.app.tar.gz')),
+    }
+    if any(len(paths) != 1 for paths in choices.values()):
+        raise ValueError('Exactly one Windows installer and one macOS updater archive are required')
+    binaries = {platform: paths[0] for platform, paths in choices.items()}
+    with tarfile.open(binaries['darwin-aarch64'], 'r:gz') as archive:
+        entries = [entry for entry in archive.getmembers() if entry.name.endswith('.app/Contents/Info.plist')]
+        if len(entries) != 1:
+            raise ValueError('macOS app metadata is missing or ambiguous')
+        info = plistlib.loads(archive.extractfile(entries[0]).read())
+        if info.get('CFBundleShortVersionString') != version:
+            raise ValueError('macOS updater version differs from the release version')
+    signatures = {}
+    with tempfile.TemporaryDirectory(prefix='clipbridge-signature-') as temporary:
+        for platform, binary in binaries.items():
+            raw = Path(str(binary) + '.sig').read_bytes().strip()
+            decoded = raw if raw.startswith(b'untrusted comment:') else base64.b64decode(raw, validate=True)
+            signature = Path(temporary) / f'{platform}.sig'
+            signature.write_bytes(decoded)
+            subprocess.run(['minisign', '-Vm', str(binary), '-x', str(signature), '-P', public_key], check=True)
+            signatures[platform] = base64.b64encode(decoded).decode()
+    # Do not alter the public manifest or copy downloads until BOTH signatures
+    # have verified against the key already trusted by installed clients.
+    destination = root / 'site/updates' / version
+    destination.mkdir(parents=True, exist_ok=True)
+    names = {
+        'windows-x86_64': f'Clipbridge_{version}_x64-setup.exe',
+        'darwin-aarch64': f'Clipbridge-{version}-darwin-aarch64.app.tar.gz',
+    }
+    platforms = {}
+    for platform, binary in binaries.items():
+        name = names[platform]
+        shutil.copyfile(binary, destination / name)
+        (destination / (name + '.sig')).write_text(signatures[platform] + '\n')
+        platforms[platform] = {'url': f'{base_url}/{version}/{name}', 'signature': signatures[platform]}
+    manifest = {
+        'version': version,
+        'notes': '10분 유효 임시 코드로 다른 계정의 기기를 연결하고 텍스트와 파일을 보낼 수 있어요. 재접속 시 놓친 파일도 다시 표시합니다.',
+        'pub_date': datetime.now(timezone.utc).isoformat(),
+        'platforms': platforms,
+    }
+    (root / 'site/updates/latest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n')
+    platform_script = root / 'site/platform.js'
+    if platform_script.exists():
+        source = platform_script.read_text()
+        source = re.sub(r"href: '[^']*Clipbridge_[^']*x64-setup\.exe'", f"href: '{platforms['windows-x86_64']['url']}'", source)
+        source = re.sub(r"href: '[^']*(?:darwin-aarch64\.app\.tar\.gz|aarch64\.dmg)'", f"href: '{platforms['darwin-aarch64']['url']}'", source)
+        source = re.sub(r'베타 \d+\.\d+\.\d+', f'베타 {version}', source)
+        platform_script.write_text(source)
+    index = root / 'site/index.html'
+    if index.exists():
+        source = index.read_text()
+        source = re.sub(r'href="[^"]*Clipbridge[^\"]*(?:darwin-aarch64\.app\.tar\.gz|aarch64\.dmg)"', f'href="{platforms["darwin-aarch64"]["url"]}"', source)
+        source = re.sub(r'Apple Silicon · 베타 \d+\.\d+\.\d+', f'Apple Silicon · 베타 {version}', source)
+        index.write_text(source)
+    return manifest
+
+
+if __name__ == '__main__':
+    manifest = prepare(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else Path(__file__).resolve().parents[1])
+    print(f'Verified {manifest["version"]} updater packages for both platforms; manifest prepared.')

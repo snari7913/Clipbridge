@@ -183,3 +183,23 @@ grant execute on function public.share_friend_file(uuid, text, uuid), public.can
 drop policy if exists file_transfers_select_friend on public.file_transfers;
 create policy file_transfers_select_friend on public.file_transfers for select to authenticated
   using (status = 'ready' and expires_at > now() and public.can_download_friend_file(id));
+
+-- Recover a missed notification after the receiving device reconnects, while
+-- exposing only files explicitly shared with this device in this connection.
+create or replace function public.get_friend_files(p_connection_id uuid, p_device_id text)
+returns table (id uuid, file_name text, mime_type text, size_bytes bigint, expires_at timestamptz)
+language sql security definer set search_path = '' as $$
+  select f.id, f.file_name, f.mime_type, f.size_bytes, f.expires_at
+  from public.friend_file_shares s
+  join public.friend_connections c on c.id = s.connection_id
+  join public.file_transfers f on f.id = s.transfer_id
+  where c.id = p_connection_id and c.closed_at is null and c.joined_at is not null
+    and s.recipient_id = auth.uid()
+    and ((c.owner_id = auth.uid() and c.owner_device_id = p_device_id)
+      or (c.guest_id = auth.uid() and c.guest_device_id = p_device_id))
+    and f.status = 'ready' and f.expires_at > clock_timestamp()
+  order by f.completed_at desc nulls last, f.created_at desc
+  limit 1;
+$$;
+revoke all on function public.get_friend_files(uuid, text) from public, anon;
+grant execute on function public.get_friend_files(uuid, text) to authenticated;

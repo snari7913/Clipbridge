@@ -133,7 +133,13 @@ async function openChannel(session) {
         setPill('수신 준비됨', true);
         $('#receiverTitle').textContent = '클립보드 기다리는 중';
         updatePeers();
-        if (friend) return;
+        if (friend) {
+          const { data: transfers } = await supabase.rpc('get_friend_files', {
+            p_connection_id: friend.id, p_device_id: state.deviceId,
+          });
+          if (generation === channelGeneration && transfers?.[0]) receiveFile({ transfer: transfers[0], deviceId: friend.peer_device_id });
+          return;
+        }
         const { data: transfers } = await supabase.from('file_transfers')
           .select('id,file_name,mime_type,size_bytes,expires_at')
           .eq('status', 'ready').gt('expires_at', new Date().toISOString())
