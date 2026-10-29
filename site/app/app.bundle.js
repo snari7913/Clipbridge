@@ -8002,12 +8002,195 @@ Option 2: Install and provide the "ws" package:
     return reset;
   }
 
+  // site/friend-connection.js
+  function normalizeFriendCode(value) {
+    return String(value ?? "").replace(/[\s-]/g, "").toUpperCase();
+  }
+  function formatFriendCode(value) {
+    return normalizeFriendCode(value).match(/.{1,4}/g)?.join("-") || "";
+  }
+  function remainingCodeTime(expiresAt2, now = Date.now()) {
+    const seconds = Math.max(0, Math.ceil((Date.parse(expiresAt2) - now) / 1e3));
+    if (!Number.isFinite(seconds)) return "0:00";
+    return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  }
+  var messages = {
+    invalid_code: "\uCF54\uB4DC\uAC00 \uC62C\uBC14\uB974\uC9C0 \uC54A\uAC70\uB098 \uB9CC\uB8CC\xB7\uC0AC\uC6A9\uB410\uC5B4\uC694. \uCE5C\uAD6C\uC5D0\uAC8C \uC0C8 \uCF54\uB4DC\uB97C \uC694\uCCAD\uD558\uC138\uC694.",
+    own_code: "\uB0B4 \uCF54\uB4DC\uB294 \uC0AC\uC6A9\uD560 \uC218 \uC5C6\uC5B4\uC694. \uCE5C\uAD6C\uAC00 \uBC1C\uAE09\uD55C \uCF54\uB4DC\uB97C \uC785\uB825\uD558\uC138\uC694.",
+    already_connected: "\uD604\uC7AC \uCE5C\uAD6C \uC5F0\uACB0\uC744 \uD574\uC81C\uD55C \uB4A4 \uB2E4\uC2DC \uC2DC\uB3C4\uD558\uC138\uC694.",
+    rate_limited: "\uC2DC\uB3C4\uAC00 \uB108\uBB34 \uB9CE\uC544\uC694. 1\uBD84 \uB4A4\uC5D0 \uB2E4\uC2DC \uC2DC\uB3C4\uD558\uC138\uC694."
+  };
+  function setupFriendConnection({ client, deviceId, root = document, onConnectionChange }) {
+    const $2 = (id) => root.querySelector(`#${id}`);
+    let session = null;
+    let connection = null;
+    let code = "";
+    let generation = 0;
+    let pollTimer;
+    let clockTimer;
+    let busy = false;
+    let refreshing = false;
+    let peerConnected = false;
+    let activeId = null;
+    function message(text, error = false) {
+      $2("friendMessage").textContent = text;
+      $2("friendMessage").classList.toggle("is-error", error);
+    }
+    function render() {
+      const connected = connection?.status === "connected";
+      const waiting = connection?.status === "waiting";
+      const expired = waiting && Date.parse(connection.expires_at) <= Date.now();
+      $2("createFriendCode").disabled = busy || connected || !session;
+      $2("joinFriendButton").disabled = busy || connected || !session;
+      $2("friendCodeInput").disabled = busy || connected;
+      $2("friendDisconnect").disabled = busy;
+      $2("friendDisconnect").classList.toggle("hidden", !connection);
+      $2("friendCodeDisplay").classList.toggle("hidden", !waiting || !code);
+      $2("friendCodeValue").textContent = formatFriendCode(code);
+      $2("friendCodeExpiry").textContent = expired ? "\uCF54\uB4DC\uAC00 \uB9CC\uB8CC\uB410\uC5B4\uC694. \uC0C8 \uCF54\uB4DC\uB97C \uBC1C\uAE09\uBC1B\uC73C\uC138\uC694." : `\uB0A8\uC740 \uC2DC\uAC04 ${remainingCodeTime(connection?.expires_at)} \xB7 \uD55C \uBC88\uB9CC \uC0AC\uC6A9\uD560 \uC218 \uC788\uC5B4\uC694`;
+      $2("copyFriendCode").disabled = busy || expired;
+      $2("createFriendCode").textContent = waiting ? "\uC0C8 \uCF54\uB4DC \uBC1C\uAE09" : "\uC784\uC2DC \uCF54\uB4DC \uBC1C\uAE09";
+    }
+    async function rpc(name, args) {
+      const { data, error } = await client.rpc(name, args).abortSignal(AbortSignal.timeout(12e3));
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      return data;
+    }
+    async function apply(next) {
+      const expired = connection?.status === "waiting" && !next && Date.parse(connection.expires_at) <= Date.now();
+      connection = next;
+      const nextId = next?.status === "connected" ? next.id : null;
+      if (nextId !== activeId) {
+        activeId = nextId;
+        peerConnected = false;
+        code = "";
+        await onConnectionChange(nextId ? next : null);
+        message(nextId ? "\uCE5C\uAD6C \uC5F0\uACB0 \uC911\u2026" : "\uCE5C\uAD6C \uC5F0\uACB0\uC774 \uD574\uC81C\uB410\uC5B4\uC694. \uB0B4 \uACC4\uC815 \uAE30\uAE30\uB85C \uB3CC\uC544\uAC11\uB2C8\uB2E4.");
+      }
+      if (expired) {
+        code = "";
+        message("\uCF54\uB4DC\uAC00 \uB9CC\uB8CC\uB410\uC5B4\uC694. \uC0C8 \uCF54\uB4DC\uB97C \uBC1C\uAE09\uBC1B\uC73C\uC138\uC694.");
+      }
+      if (next?.status === "waiting" && !code) message("\uC774 \uAE30\uAE30\uC5D0\uC11C \uBC1C\uAE09\uD55C \uCF54\uB4DC\uAC00 \uC788\uC5B4\uC694. \uC0C8 \uCF54\uB4DC\uB97C \uBC1C\uAE09\uD574 \uACF5\uC720\uD558\uC138\uC694.");
+      render();
+    }
+    async function refresh() {
+      if (!session || busy || refreshing) return;
+      refreshing = true;
+      const current = generation;
+      try {
+        const next = await rpc("get_friend_connection", { p_device_id: deviceId });
+        if (current === generation) await apply(next);
+      } catch {
+        if (current === generation) message("\uCE5C\uAD6C \uC5F0\uACB0 \uC0C1\uD0DC\uB97C \uD655\uC778\uD558\uC9C0 \uBABB\uD588\uC5B4\uC694. \uC5F0\uACB0\uC744 \uD655\uC778\uD558\uACE0 \uB2E4\uC2DC \uC2DC\uB3C4\uD558\uC138\uC694.", true);
+      } finally {
+        refreshing = false;
+      }
+    }
+    async function action(operation) {
+      if (busy || !session) return;
+      busy = true;
+      const current = ++generation;
+      render();
+      try {
+        await operation(current);
+      } catch (error) {
+        if (current === generation) message(messages[error.message] || "\uCC98\uB9AC\uD558\uC9C0 \uBABB\uD588\uC5B4\uC694. \uC778\uD130\uB137 \uC5F0\uACB0\uC744 \uD655\uC778\uD558\uACE0 \uB2E4\uC2DC \uC2DC\uB3C4\uD558\uC138\uC694.", true);
+      } finally {
+        busy = false;
+        render();
+      }
+    }
+    $2("createFriendCode").addEventListener("click", () => action(async (current) => {
+      const next = await rpc("create_friend_code", { p_device_id: deviceId });
+      if (current !== generation) return;
+      await apply(next);
+      code = next.code;
+      message("\uC774 \uCF54\uB4DC\uB97C \uCE5C\uAD6C\uC5D0\uAC8C \uBCF4\uB0B4\uC138\uC694. \uCE5C\uAD6C\uB294 \uC790\uAE30 \uACC4\uC815\uC73C\uB85C \uB85C\uADF8\uC778\uD574 \uC785\uB825\uD558\uBA74 \uB3FC\uC694.");
+    }));
+    $2("friendJoinForm").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const value = normalizeFriendCode($2("friendCodeInput").value);
+      if (!/^[0-9A-F]{12}$/.test(value)) {
+        message("\uCE5C\uAD6C\uAC00 \uBCF4\uB0B8 12\uC790\uB9AC \uC601\uBB38\xB7\uC22B\uC790 \uCF54\uB4DC\uB97C \uC785\uB825\uD558\uC138\uC694.", true);
+        return;
+      }
+      return action(async (current) => {
+        const next = await rpc("claim_friend_code", { p_code: value, p_device_id: deviceId });
+        if (current !== generation) return;
+        $2("friendCodeInput").value = "";
+        await apply(next);
+      });
+    });
+    $2("copyFriendCode").addEventListener("click", async () => {
+      if (!code || Date.parse(connection?.expires_at) <= Date.now()) return;
+      try {
+        await navigator.clipboard.writeText(formatFriendCode(code));
+        message("\uCF54\uB4DC\uB97C \uBCF5\uC0AC\uD588\uC5B4\uC694. \uCE5C\uAD6C\uC5D0\uAC8C \uBCF4\uB0B4\uC8FC\uC138\uC694.");
+      } catch {
+        message("\uCF54\uB4DC\uB97C \uC120\uD0DD\uD574 \uC9C1\uC811 \uBCF5\uC0AC\uD574\uC8FC\uC138\uC694.", true);
+      }
+    });
+    $2("friendDisconnect").addEventListener("click", () => action(async (current) => {
+      await rpc("disconnect_friend", { p_connection_id: connection.id, p_device_id: deviceId });
+      if (current === generation) {
+        code = "";
+        await apply(null);
+        message("\uCE5C\uAD6C \uC5F0\uACB0\uC744 \uD574\uC81C\uD588\uC5B4\uC694.");
+      }
+    }));
+    return {
+      async start(value) {
+        session = value;
+        const current = generation;
+        clearInterval(pollTimer);
+        clearInterval(clockTimer);
+        render();
+        await refresh();
+        if (current !== generation || !session) return;
+        pollTimer = setInterval(refresh, 2e3);
+        clockTimer = setInterval(render, 1e3);
+      },
+      stop() {
+        ++generation;
+        session = null;
+        connection = null;
+        code = "";
+        activeId = null;
+        peerConnected = false;
+        clearInterval(pollTimer);
+        clearInterval(clockTimer);
+        render();
+      },
+      async disconnect() {
+        if (connection) {
+          try {
+            await rpc("disconnect_friend", { p_connection_id: connection.id, p_device_id: deviceId });
+          } catch (error) {
+            message("\uC5F0\uACB0 \uD574\uC81C\uB97C \uC644\uB8CC\uD558\uC9C0 \uBABB\uD588\uC5B4\uC694. \uB2E4\uC2DC \uC2DC\uB3C4\uD558\uC138\uC694.", true);
+            throw error;
+          }
+        }
+        this.stop();
+      },
+      setPeerConnected(value) {
+        if (!activeId) return;
+        if (peerConnected !== value) {
+          peerConnected = value;
+          message(value ? "\uAE30\uAE30\uC640 \uC5F0\uACB0\uB410\uC5B4\uC694" : "\uCE5C\uAD6C\uAC00 \uB2E4\uC2DC \uC5F0\uACB0\uB418\uAE30\uB97C \uAE30\uB2E4\uB9AC\uACE0 \uC788\uC5B4\uC694.");
+        }
+      }
+    };
+  }
+
   // site/app-src.js
   var SUPABASE_URL = "https://mlhnaizofrknrydaxpuo.supabase.co";
   var SUPABASE_KEY = "sb_publishable_PyeNPMJ28i0t-8iBhcvTAQ_T1Hgin5K";
   var $ = (selector) => document.querySelector(selector);
-  var state = { session: null, channel: null, deviceId: null, latest: null, latestFile: null, seenIds: /* @__PURE__ */ new Set() };
+  var state = { session: null, channel: null, deviceId: null, latest: null, latestFile: null, seenIds: /* @__PURE__ */ new Set(), friend: null };
   var channelGeneration = 0;
+  var friendUI;
   var reconnectTimer;
   async function acknowledge(payload, copied) {
     if (!state.channel) return;
@@ -8038,6 +8221,11 @@ Option 2: Install and provide the "ws" package:
   }
   function updatePeers() {
     const peers = state.channel ? Object.values(state.channel.presenceState()).flat() : [];
+    friendUI?.setPeerConnected(peers.some((peer) => peer.deviceId === state.friend?.peer_device_id));
+    if (state.friend) {
+      $("#peerStatus").textContent = peers.some((peer) => peer.deviceId === state.friend.peer_device_id) ? "\uAE30\uAE30\uC640 \uC5F0\uACB0\uB410\uC5B4\uC694" : "\uC0C1\uB300 \uAE30\uAE30\uC758 \uC5F0\uACB0\uC744 \uAE30\uB2E4\uB9AC\uACE0 \uC788\uC5B4\uC694.";
+      return;
+    }
     const computers = new Set(peers.filter((peer) => peer.type === "desktop").map((peer) => peer.deviceId));
     $("#peerStatus").textContent = computers.size ? `\uCEF4\uD4E8\uD130 ${computers.size}\uB300\uC640 \uC5F0\uACB0\uB418\uC5B4 \uC788\uC5B4\uC694.` : "\uC5F0\uACB0\uB41C \uCEF4\uD4E8\uD130\uB97C \uAE30\uB2E4\uB9AC\uACE0 \uC788\uC5B4\uC694.";
   }
@@ -8058,6 +8246,7 @@ Option 2: Install and provide the "ws" package:
     }
   }
   async function receiveClipboard(payload) {
+    if (state.friend && payload?.deviceId !== state.friend.peer_device_id) return;
     if (!payload?.id || typeof payload.text !== "string" || !payload.text || new TextEncoder().encode(payload.text).length > 1e6 || payload.deviceId === state.deviceId) return;
     if (payload.targetDeviceId && payload.targetDeviceId !== state.deviceId) return;
     if (state.seenIds.has(payload.id)) return;
@@ -8077,6 +8266,7 @@ Option 2: Install and provide the "ws" package:
     return `${Math.max(1, Math.round(bytes / 1024))} KB`;
   }
   function receiveFile(payload) {
+    if (state.friend && payload?.deviceId !== state.friend.peer_device_id) return;
     if (!payload?.transfer?.id || payload.deviceId === state.deviceId) return;
     if (payload.targetDeviceId && payload.targetDeviceId !== state.deviceId) return;
     state.latestFile = payload.transfer;
@@ -8093,11 +8283,16 @@ Option 2: Install and provide the "ws" package:
     if (previous) await supabase.removeChannel(previous);
     await supabase.realtime.setAuth(session.access_token);
     if (generation !== channelGeneration || !state.session) return;
-    const channel = supabase.channel(`account:${session.user.id}`, {
+    const friend = state.friend;
+    const channel = supabase.channel(friend ? `friend:${friend.id}` : `account:${session.user.id}`, {
       config: { private: true, broadcast: { self: false }, presence: { key: state.deviceId } }
     });
     state.channel = channel;
-    channel.on("broadcast", { event: "clipboard" }, ({ payload }) => receiveClipboard(payload)).on("broadcast", { event: "file-ready" }, ({ payload }) => receiveFile(payload)).on("presence", { event: "sync" }, updatePeers).subscribe(async (status, error) => {
+    channel.on("broadcast", { event: "clipboard" }, ({ payload }) => {
+      if (state.channel === channel) receiveClipboard(payload);
+    }).on("broadcast", { event: "file-ready" }, ({ payload }) => {
+      if (state.channel === channel) receiveFile(payload);
+    }).on("presence", { event: "sync" }, updatePeers).subscribe(async (status, error) => {
       if (generation !== channelGeneration) return;
       if (status === "SUBSCRIBED") {
         await channel.track({
@@ -8113,6 +8308,7 @@ Option 2: Install and provide the "ws" package:
         setPill("\uC218\uC2E0 \uC900\uBE44\uB428", true);
         $("#receiverTitle").textContent = "\uD074\uB9BD\uBCF4\uB4DC \uAE30\uB2E4\uB9AC\uB294 \uC911";
         updatePeers();
+        if (friend) return;
         const { data: transfers } = await supabase.from("file_transfers").select("id,file_name,mime_type,size_bytes,expires_at").eq("status", "ready").gt("expires_at", (/* @__PURE__ */ new Date()).toISOString()).order("created_at", { ascending: false }).limit(1);
         if (generation === channelGeneration && transfers?.[0]) receiveFile({ transfer: transfers[0] });
       } else if (["CHANNEL_ERROR", "TIMED_OUT", "CLOSED"].includes(status)) {
@@ -8131,7 +8327,8 @@ Option 2: Install and provide the "ws" package:
     $("#receiverView").classList.remove("hidden");
     $("#accountEmail").textContent = session.user.email || "";
     setPill("\uC5F0\uACB0 \uC911");
-    await openChannel(session);
+    await friendUI.start(session);
+    if (!state.channel) await openChannel(session);
   }
   $("#loginButton").addEventListener("click", async () => {
     $("#loginButton").disabled = true;
@@ -8170,6 +8367,11 @@ Option 2: Install and provide the "ws" package:
     }
   });
   $("#logoutButton").addEventListener("click", async () => {
+    try {
+      await friendUI.disconnect();
+    } catch {
+      return;
+    }
     state.session = null;
     ++channelGeneration;
     clearTimeout(reconnectTimer);
@@ -8179,6 +8381,20 @@ Option 2: Install and provide the "ws" package:
   });
   async function initialize() {
     state.deviceId = getDeviceId();
+    friendUI = setupFriendConnection({
+      client: supabase,
+      deviceId: state.deviceId,
+      onConnectionChange: async (connection) => {
+        state.friend = connection;
+        state.latest = null;
+        state.latestFile = null;
+        $("#copyCard").disabled = true;
+        $("#copyCard").classList.add("empty");
+        $("#receivedText").textContent = "\uC5F0\uACB0\uD55C \uAE30\uAE30\uC5D0\uC11C \uD14D\uC2A4\uD2B8\uB97C \uBCF5\uC0AC\uD558\uBA74 \uC5EC\uAE30\uC5D0 \uB3C4\uCC29\uD569\uB2C8\uB2E4.";
+        $("#fileCard").classList.add("hidden");
+        if (state.session) await openChannel(state.session);
+      }
+    });
     setupEmailLogin({ client: supabase, onSession: showSignedIn, showMessage: (text, isError = false) => {
       $("#loginMessage").textContent = text;
       $("#loginMessage").classList.toggle("is-error", isError);
@@ -8190,6 +8406,8 @@ Option 2: Install and provide the "ws" package:
         }), 0);
       }
       if (event === "SIGNED_OUT") {
+        friendUI.stop();
+        state.friend = null;
         state.session = null;
         ++channelGeneration;
         clearTimeout(reconnectTimer);

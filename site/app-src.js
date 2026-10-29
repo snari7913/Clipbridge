@@ -1,11 +1,13 @@
 import { createClient } from '../node_modules/@supabase/supabase-js/dist/module/index.js';
 import { setupEmailLogin } from './email-login.js';
+import { setupFriendConnection } from './friend-connection.js';
 
 const SUPABASE_URL = 'https://mlhnaizofrknrydaxpuo.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_PyeNPMJ28i0t-8iBhcvTAQ_T1Hgin5K';
 const $ = (selector) => document.querySelector(selector);
-const state = { session: null, channel: null, deviceId: null, latest: null, latestFile: null, seenIds: new Set() };
+const state = { session: null, channel: null, deviceId: null, latest: null, latestFile: null, seenIds: new Set(), friend: null };
 let channelGeneration = 0;
+let friendUI;
 let reconnectTimer;
 
 async function acknowledge(payload, copied) {
@@ -40,6 +42,11 @@ function setPill(text, online = false) {
 
 function updatePeers() {
   const peers = state.channel ? Object.values(state.channel.presenceState()).flat() : [];
+  friendUI?.setPeerConnected(peers.some((peer) => peer.deviceId === state.friend?.peer_device_id));
+  if (state.friend) {
+    $('#peerStatus').textContent = peers.some((peer) => peer.deviceId === state.friend.peer_device_id) ? '기기와 연결됐어요' : '상대 기기의 연결을 기다리고 있어요.';
+    return;
+  }
   const computers = new Set(peers.filter((peer) => peer.type === 'desktop').map((peer) => peer.deviceId));
   $('#peerStatus').textContent = computers.size ? `컴퓨터 ${computers.size}대와 연결되어 있어요.` : '연결된 컴퓨터를 기다리고 있어요.';
 }
@@ -61,6 +68,7 @@ async function copyLatest(automatic = false) {
 }
 
 async function receiveClipboard(payload) {
+  if (state.friend && payload?.deviceId !== state.friend.peer_device_id) return;
   if (!payload?.id || typeof payload.text !== 'string' || !payload.text || new TextEncoder().encode(payload.text).length > 1_000_000 || payload.deviceId === state.deviceId) return;
   if (payload.targetDeviceId && payload.targetDeviceId !== state.deviceId) return;
   if (state.seenIds.has(payload.id)) return;
@@ -82,6 +90,7 @@ function formatBytes(bytes) {
 }
 
 function receiveFile(payload) {
+  if (state.friend && payload?.deviceId !== state.friend.peer_device_id) return;
   if (!payload?.transfer?.id || payload.deviceId === state.deviceId) return;
   if (payload.targetDeviceId && payload.targetDeviceId !== state.deviceId) return;
   state.latestFile = payload.transfer;
@@ -99,13 +108,14 @@ async function openChannel(session) {
   if (previous) await supabase.removeChannel(previous);
   await supabase.realtime.setAuth(session.access_token);
   if (generation !== channelGeneration || !state.session) return;
-  const channel = supabase.channel(`account:${session.user.id}`, {
+  const friend = state.friend;
+  const channel = supabase.channel(friend ? `friend:${friend.id}` : `account:${session.user.id}`, {
     config: { private: true, broadcast: { self: false }, presence: { key: state.deviceId } },
   });
   state.channel = channel;
   channel
-    .on('broadcast', { event: 'clipboard' }, ({ payload }) => receiveClipboard(payload))
-    .on('broadcast', { event: 'file-ready' }, ({ payload }) => receiveFile(payload))
+    .on('broadcast', { event: 'clipboard' }, ({ payload }) => { if (state.channel === channel) receiveClipboard(payload); })
+    .on('broadcast', { event: 'file-ready' }, ({ payload }) => { if (state.channel === channel) receiveFile(payload); })
     .on('presence', { event: 'sync' }, updatePeers)
     .subscribe(async (status, error) => {
       if (generation !== channelGeneration) return;
@@ -123,6 +133,7 @@ async function openChannel(session) {
         setPill('수신 준비됨', true);
         $('#receiverTitle').textContent = '클립보드 기다리는 중';
         updatePeers();
+        if (friend) return;
         const { data: transfers } = await supabase.from('file_transfers')
           .select('id,file_name,mime_type,size_bytes,expires_at')
           .eq('status', 'ready').gt('expires_at', new Date().toISOString())
@@ -145,7 +156,8 @@ async function showSignedIn(session) {
   $('#receiverView').classList.remove('hidden');
   $('#accountEmail').textContent = session.user.email || '';
   setPill('연결 중');
-  await openChannel(session);
+  await friendUI.start(session);
+  if (!state.channel) await openChannel(session);
 }
 
 $('#loginButton').addEventListener('click', async () => {
@@ -186,6 +198,7 @@ $('#fileCard').addEventListener('click', async () => {
   }
 });
 $('#logoutButton').addEventListener('click', async () => {
+  try { await friendUI.disconnect(); } catch { return; }
   state.session = null;
   ++channelGeneration;
   clearTimeout(reconnectTimer);
@@ -196,6 +209,19 @@ $('#logoutButton').addEventListener('click', async () => {
 
 async function initialize() {
   state.deviceId = getDeviceId();
+  friendUI = setupFriendConnection({
+    client: supabase, deviceId: state.deviceId,
+    onConnectionChange: async (connection) => {
+      state.friend = connection;
+      state.latest = null;
+      state.latestFile = null;
+      $('#copyCard').disabled = true;
+      $('#copyCard').classList.add('empty');
+      $('#receivedText').textContent = '연결한 기기에서 텍스트를 복사하면 여기에 도착합니다.';
+      $('#fileCard').classList.add('hidden');
+      if (state.session) await openChannel(state.session);
+    },
+  });
   setupEmailLogin({ client: supabase, onSession: showSignedIn, showMessage: (text, isError = false) => {
     $('#loginMessage').textContent = text;
     $('#loginMessage').classList.toggle('is-error', isError);
@@ -206,6 +232,8 @@ async function initialize() {
       setTimeout(() => supabase.realtime.setAuth(session.access_token).catch(() => {}), 0);
     }
     if (event === 'SIGNED_OUT') {
+      friendUI.stop();
+      state.friend = null;
       state.session = null;
       ++channelGeneration;
       clearTimeout(reconnectTimer);

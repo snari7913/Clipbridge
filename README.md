@@ -1,6 +1,6 @@
 # Clipbridge
 
-같은 계정으로 로그인한 Windows/macOS 기기 사이에서 텍스트 클립보드를 실시간으로 동기화하는 Tauri/Rust 데스크톱 앱입니다. Google 및 이메일 인증코드 로그인을 지원합니다. Electron을 사용하지 않습니다. Supabase는 앱 개발자가 한 번 설정하며, 최종 사용자는 Supabase 프로젝트 정보나 API 키를 입력하지 않습니다.
+같은 계정으로 로그인하거나 임시 코드로 연결한 Windows/macOS 기기 사이에서 텍스트 클립보드를 실시간으로 동기화하는 Tauri/Rust 데스크톱 앱입니다. Google 및 이메일 인증코드 로그인을 지원합니다. Electron을 사용하지 않습니다. Supabase는 앱 개발자가 한 번 설정하며, 최종 사용자는 Supabase 프로젝트 정보나 API 키를 입력하지 않습니다.
 
 0.2.1부터 Electron 대신 Tauri/Rust 기반 설치 파일과 앱 내 자동 업데이트를 제공합니다.
 
@@ -10,6 +10,7 @@
 - 브라우저 이동 없이 이메일 인증코드로 로그인·가입 (PC 및 모바일)
 - 같은 Supabase 계정의 기기만 참여하는 비공개 Realtime 채널
 - 텍스트 클립보드 양방향 동기화
+- 각자 다른 계정으로 로그인한 기기를 10분 유효 임시 코드로 연결
 - 연결된 기기 수 표시
 - 원격으로 받은 텍스트의 재전송 루프 방지
 - 클립보드 내용을 데이터베이스에 저장하지 않는 Broadcast 전송
@@ -30,6 +31,32 @@
 5. SQL Editor에서 [`supabase/setup.sql`](supabase/setup.sql)을 실행합니다.
 6. Realtime Settings에서 **Allow public access**를 끕니다.
 7. Project Settings의 Project URL과 Publishable key는 앱 빌드 설정에 포함합니다. 이 작업은 개발자가 배포 전에 한 번만 합니다. Secret/service-role key는 절대 앱에 넣지 마세요.
+8. 임시 코드 연결을 사용하려면 [`supabase/friend-connections.sql`](supabase/friend-connections.sql)을 SQL Editor에서 실행합니다. 기존 프로젝트에서는 `setup.sql` 전체를 다시 실행하지 않고 이 추가 SQL만 적용합니다.
+
+## 임시 코드로 다른 계정의 기기 연결
+
+1. 두 사람은 각자 자기 계정으로 로그인합니다. 계정을 공유할 필요가 없습니다.
+2. **다른 계정의 기기 연결 → 임시 코드 발급**을 누르고 표시된 코드를 상대에게 보냅니다.
+3. 상대가 **받은 코드 입력 → 기기 연결**에서 코드를 입력하면 두 기기에 **기기와 연결됐어요**가 표시됩니다.
+4. 연결 중에는 텍스트와 새로 보낸 파일을 연결한 상대 기기로 전달합니다. 내 계정의 다른 기기로 동시에 보내지 않습니다. 모바일에서는 기존과 같이 수신과 복사를 지원합니다.
+5. **연결 해제** 또는 로그아웃하면 상대 연결을 종료합니다. 연결 해제 후에는 원래의 내 계정 기기 연결로 돌아갑니다.
+
+코드는 서버 기준 10분 동안, 한 번만 사용할 수 있습니다. 새 코드를 발급하면 이전 코드는 취소됩니다. 코드 입력이 완료된 연결은 10분이 지나도 유지되며, 연결 해제 전에는 새 코드를 발급하거나 다른 연결을 맺을 수 없습니다. 상대 기기의 오프라인·재접속은 연결을 해제하지 않습니다.
+
+Pro 계정은 기존처럼 최대 2GB 파일을 보낼 수 있고, 연결된 상대는 Pro 가입 없이 그 파일을 받을 수 있습니다. 상대에게 전체 파일 목록을 공개하지 않고, 이 연결에서 명시적으로 보낸 파일에만 접근을 허용합니다. 파일은 24시간 보관되며 연결을 해제하면 새 다운로드 URL 발급 권한도 사라집니다. 이미 발급한 다운로드 URL은 최대 5분 동안 유효합니다.
+
+배포 시 위 SQL과 클라이언트 업데이트 외에 Netlify의 `site/netlify/functions/files.mjs`도 함께 배포해야 합니다. 실제 프로젝트에 SQL을 적용하기 전에는 임시 코드 발급과 연결이 동작하지 않습니다.
+
+개발 검증:
+
+```bash
+node --test test/*.test.mjs
+# PostgreSQL initdb/pg_ctl/psql이 PATH에 있는 일반 사용자로 실행합니다.
+# 별도의 임시 클러스터를 생성·삭제하며 기존 DB에 연결하지 않습니다.
+node scripts/test-friend-connections.mjs
+# 또는 PostgreSQL 바이너리 디렉터리를 인자로 지정합니다.
+# node scripts/test-friend-connections.mjs /usr/lib/postgresql/17/bin
+```
 
 ## 2GB 파일 전송 저장소
 

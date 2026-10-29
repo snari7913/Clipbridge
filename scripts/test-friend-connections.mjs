@@ -1,0 +1,52 @@
+// Starts a disposable local PostgreSQL cluster; never uses a remote database.
+import { spawnSync, execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const bin = process.argv[2] || '';
+const temporary = mkdtempSync(join(tmpdir(), 'clipbridge-db-test-'));
+const data = join(temporary, 'data');
+const root = fileURLToPath(new URL('../', import.meta.url));
+let started = false;
+function run(command, args, quiet = false) {
+  const result = spawnSync(bin ? join(bin, command) : command, args, {
+    cwd: root, encoding: 'utf8', timeout: 60_000,
+  });
+  if (result.stdout && !quiet) process.stdout.write(result.stdout);
+  if (result.stderr) process.stderr.write(result.stderr);
+  if (result.error) throw result.error;
+  if (result.status !== 0) throw new Error(`${command} failed (${result.status})`);
+  return result.stdout;
+}
+try {
+  run('initdb', ['-D', data, '--no-locale', '--encoding=UTF8', '--auth=trust']);
+  run('pg_ctl', ['-D', data, '-l', join(temporary, 'postgres.log'), '-o', `-k ${temporary} -h ''`, 'start']);
+  started = true;
+  run('psql', ['-h', temporary, '-d', 'postgres', '-v', 'ON_ERROR_STOP=1', '-f', resolve(root, 'test/friend-connections.sql')]);
+  const connection = ['-h', temporary, '-d', 'postgres', '-v', 'ON_ERROR_STOP=1', '-Atq'];
+  const code = run('psql', [...connection, '-c', `
+    set request.jwt.claim.sub = '00000000-0000-4000-8000-000000000001';
+    set role authenticated;
+    select public.create_friend_code('concurrent-owner')->>'code';
+  `], true).trim();
+  assert.match(code, /^[0-9A-F]{12}$/);
+  const competingClaims = await Promise.all([2, 3].map(async (user) => {
+    const { stdout } = await promisify(execFile)(bin ? join(bin, 'psql') : 'psql', [...connection, '-c', `
+      set request.jwt.claim.sub = '00000000-0000-4000-8000-00000000000${user}';
+      set role authenticated;
+      select public.claim_friend_code('${code}', 'concurrent-guest-${user}');
+    `], { timeout: 30_000 });
+    return JSON.parse(stdout.trim());
+  }));
+  assert.equal(competingClaims.filter((result) => result.status === 'connected').length, 1);
+  assert.equal(competingClaims.filter((result) => result.error === 'invalid_code').length, 1);
+  console.log('Concurrent redemption: exactly one device accepted.');
+  console.log('Friend connection SQL integration checks passed.');
+} finally {
+  if (started) run('pg_ctl', ['-D', data, '-m', 'immediate', 'stop']);
+  rmSync(temporary, { recursive: true, force: true });
+}

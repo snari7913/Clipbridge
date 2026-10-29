@@ -26,7 +26,7 @@
       <section id="setupView" class="setup-view">
         <div class="intro">
           <p class="statement">복사한 문장이<br />다른 컴퓨터에 도착합니다.</p>
-          <p class="support">Windows와 Mac에서 같은 계정으로 로그인하세요. 텍스트는 실시간으로 전달되고 서버에 기록으로 남기지 않습니다.</p>
+          <p class="support">내 기기는 같은 계정으로, 다른 사람의 기기는 임시 코드로 연결하세요. 텍스트는 실시간으로 전달되고 서버에 기록으로 남기지 않습니다.</p>
         </div>
 
         <div class="auth-panel">
@@ -81,6 +81,13 @@
           </label>
           <button id="logoutButton" class="quiet" type="button">로그아웃</button>
         </footer>
+        <section class="friend-panel" aria-labelledby="friendTitle">
+          <div class="friend-heading"><div><h3 id="friendTitle">다른 계정의 기기 연결</h3><p>각자 로그인한 뒤 임시 코드를 주고받으세요. 연결 중에는 선택한 상대 기기로만 전송합니다.</p></div><button id="friendDisconnect" class="friend-button secondary hidden" type="button">연결 해제</button></div>
+          <button id="createFriendCode" class="friend-button" type="button">임시 코드 발급</button>
+          <div id="friendCodeDisplay" class="friend-code-display hidden"><output id="friendCodeValue" aria-label="임시 연결 코드"></output><button id="copyFriendCode" class="friend-button secondary" type="button">코드 복사</button><small id="friendCodeExpiry"></small></div>
+          <form id="friendJoinForm" class="friend-join-form"><label for="friendCodeInput">받은 코드 입력</label><div><input id="friendCodeInput" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" placeholder="AB12-CD34-EF56" required /><button id="joinFriendButton" class="friend-button" type="submit">기기 연결</button></div></form>
+          <p id="friendMessage" class="friend-message" role="status" aria-live="polite">코드는 발급 후 10분 동안, 한 번만 사용할 수 있어요.</p>
+        </section>
         <section class="file-transfer">
           <div>
             <span class="pro-label">PRO · 베타</span>

@@ -99,6 +99,7 @@ const statusFor = (code) => ({
   transfer_not_ready: 409,
   transfer_expired: 410,
   storage_not_configured: 503,
+  forbidden: 403,
 }[code] || 500);
 
 export default async (request) => {
@@ -106,12 +107,12 @@ export default async (request) => {
   try {
     const token = bearer(request);
     const user = await authenticatedUser(token);
-    await requirePro(token);
     const raw = await request.text();
     if (raw.length > 32_768) throw new Error('invalid_request');
     let body;
     try { body = JSON.parse(raw); } catch { throw new Error('invalid_request'); }
     if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error('invalid_request');
+    if (body.action !== 'download') await requirePro(token);
     if (body.action !== 'initiate' && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.transferId || '')) throw new Error('invalid_request');
     const config = requiredR2Config();
     const client = createR2Client(config);
@@ -142,6 +143,7 @@ export default async (request) => {
 
     if (body.action === 'complete') {
       const transfer = await getTransfer(token, body.transferId);
+      if (transfer.user_id !== user.id) throw new Error('forbidden');
       if (Date.parse(transfer.expires_at) <= Date.now()) throw new Error('transfer_expired');
       if (transfer.status === 'ready') return json({ ok: true, transfer });
       if (transfer.status !== 'uploading') throw new Error('transfer_not_ready');
@@ -158,6 +160,7 @@ export default async (request) => {
 
     if (body.action === 'abort') {
       const transfer = await getTransfer(token, body.transferId);
+      if (transfer.user_id !== user.id) throw new Error('forbidden');
       if (transfer.status === 'uploading' && typeof body.uploadId === 'string' && body.uploadId) {
         await cancelMultipart({
           client, bucket: config.bucket, objectKey: transfer.object_key, uploadId: body.uploadId,

@@ -6,6 +6,7 @@ import { openUrl } from '@tauri-apps/plugin-opener';
 import { check } from '@tauri-apps/plugin-updater';
 import { relaunch } from '@tauri-apps/plugin-process';
 import { setupEmailLogin } from '../site/email-login.js';
+import { setupFriendConnection } from '../site/friend-connection.js';
 import { withTimeout, needsReconnect, validClipboardPayload } from './desktop-recovery.js';
 
 const clipBridge = {
@@ -42,8 +43,9 @@ const clipBridge = {
 };
 
 const $ = (selector) => document.querySelector(selector);
-const state = { supabase: null, session: null, channel: null, device: null, enabled: true, seenIds: new Set(), peers: [], pending: new Map(), reconnectTimer: null, update: null };
+const state = { supabase: null, session: null, channel: null, device: null, enabled: true, seenIds: new Set(), peers: [], pending: new Map(), reconnectTimer: null, update: null, friend: null };
 let channelGeneration = 0;
+let friendUI;
 const authCallbacks = new Set();
 const applyingIds = new Set();
 let recovering = false;
@@ -147,14 +149,15 @@ function updatePresenceStatus() {
   const presences = state.channel ? Object.values(state.channel.presenceState()).flat() : [];
   const unique = new Map();
   for (const peer of presences) {
-    if (peer.deviceId && peer.deviceId !== state.device.id) unique.set(peer.deviceId, peer);
+    if (peer.deviceId && peer.deviceId !== state.device.id && (!state.friend || peer.deviceId === state.friend.peer_device_id)) unique.set(peer.deviceId, peer);
   }
   state.peers = [...unique.values()];
   const otherDevices = state.peers.length;
+  friendUI?.setPeerConnected(otherDevices > 0);
   if (otherDevices > 0) {
     setBadge('연결됨', true);
-    $('#peerCount').textContent = `다른 기기 ${otherDevices}대 연결됨`;
-    $('#syncStatus').textContent = '클립보드 연결됨';
+    $('#peerCount').textContent = state.friend ? '기기와 연결됐어요' : `다른 기기 ${otherDevices}대 연결됨`;
+    $('#syncStatus').textContent = state.friend ? '기기와 연결됐어요' : '클립보드 연결됨';
     $('#lastActivity').textContent = '복사할 내용을 기다리는 중…';
   } else {
     setBadge('연결 중…');
@@ -244,7 +247,8 @@ async function openAccountChannel(session) {
   if (previous) await state.supabase.removeChannel(previous);
   await state.supabase.realtime.setAuth(session.access_token);
   if (generation !== channelGeneration || !state.session) return;
-  const topic = `account:${session.user.id}`;
+  const friend = state.friend;
+  const topic = friend ? `friend:${friend.id}` : `account:${session.user.id}`;
   const channel = state.supabase.channel(topic, {
     config: { private: true, broadcast: { self: false }, presence: { key: state.device.id } },
   });
@@ -254,6 +258,7 @@ async function openAccountChannel(session) {
     .on('broadcast', { event: 'clipboard' }, async ({ payload }) => {
       if (state.channel !== channel || !validClipboardPayload(payload)) return;
       if (!state.enabled || payload.deviceId === state.device.id) return;
+      if (friend && payload.deviceId !== friend.peer_device_id) return;
       if (payload.targetDeviceId && payload.targetDeviceId !== state.device.id) return;
       if (state.seenIds.has(payload.id)) {
         await channel.send({
@@ -296,6 +301,7 @@ async function openAccountChannel(session) {
     .on('broadcast', { event: 'file-ready' }, ({ payload }) => {
       if (!state.enabled || state.channel !== channel || !payload?.transfer?.id) return;
       if (payload.deviceId === state.device.id) return;
+      if (friend && payload.deviceId !== friend.peer_device_id) return;
       if (payload.targetDeviceId && payload.targetDeviceId !== state.device.id) return;
       showReceivedFile(payload.transfer, payload.deviceName);
       $('#lastActivity').textContent = `${payload.deviceName}에서 파일을 보냈습니다.`;
@@ -323,6 +329,7 @@ async function openAccountChannel(session) {
         if (generation !== channelGeneration) return;
         await clipBridge.setSync(state.enabled);
         updatePresenceStatus();
+        if (friend) return;
         const { data: transfers } = await state.supabase.from('file_transfers')
           .select('id,file_name,mime_type,size_bytes,expires_at')
           .eq('status', 'ready').gt('expires_at', new Date().toISOString())
@@ -350,7 +357,8 @@ async function showSignedIn(session) {
   $('#accountEmail').textContent = session.user.email;
   $('#deviceName').textContent = state.device.name;
   $('#devicePlatform').textContent = state.device.platform === 'darwin' ? 'macOS' : state.device.platform === 'win32' ? 'Windows' : state.device.platform;
-  await openAccountChannel(session);
+  await friendUI.start(session);
+  if (!state.channel) await openAccountChannel(session);
 }
 
 async function handleAuthCallback(callbackUrl) {
@@ -421,6 +429,7 @@ $('#syncToggle').addEventListener('change', async (event) => {
 });
 
 $('#logoutButton').addEventListener('click', async () => {
+  try { await friendUI.disconnect(); } catch { return; }
   state.session = null;
   ++channelGeneration;
   clearTimeout(state.reconnectTimer);
@@ -442,12 +451,20 @@ $('#sendFileButton').addEventListener('click', async () => {
     const { data, error } = await state.supabase.auth.getSession();
     if (error || !data.session) throw new Error('다시 로그인한 후 시도하세요.');
     const channel = state.channel;
+    const friend = state.friend;
     const transfer = await clipBridge.chooseAndUploadFile(data.session.access_token, state.device.id);
     if (!transfer) {
       $('#fileTransferStatus').textContent = '파일 선택을 취소했습니다.';
       return;
     }
     if (state.channel !== channel || !state.session) throw new Error('연결이 변경됐습니다. 파일은 업로드됐지만 전송 알림을 보내지 못했어요.');
+    if (friend) {
+      const { error: shareError } = await state.supabase.rpc('share_friend_file', {
+        p_connection_id: friend.id, p_device_id: state.device.id, p_transfer_id: transfer.id,
+      });
+      if (shareError) throw new Error('상대 기기에 파일 접근 권한을 전달하지 못했어요. 연결을 확인하세요.');
+      if (state.channel !== channel || !state.session) throw new Error('연결이 변경됐습니다. 파일 알림을 보내지 못했어요.');
+    }
     const status = await channel.send({
       type: 'broadcast',
       event: 'file-ready',
@@ -459,7 +476,9 @@ $('#sendFileButton').addEventListener('click', async () => {
       },
     });
     if (status !== 'ok') throw new Error('파일은 업로드됐지만 수신 기기에 알림을 보내지 못했어요. 연결을 확인하세요.');
-    $('#fileTransferStatus').textContent = `${transfer.fileName} 전송 완료 · 24시간 동안 받을 수 있어요.`;
+    $('#fileTransferStatus').textContent = friend
+      ? `${transfer.fileName} 전송 완료 · 연결을 유지한 상태에서 24시간 안에 받으세요.`
+      : `${transfer.fileName} 전송 완료 · 24시간 동안 받을 수 있어요.`;
     $('#lastActivity').textContent = '파일 전송을 완료했습니다.';
     logEvent('file-uploaded', { id: transfer.id, size: transfer.sizeBytes });
   } catch (error) {
@@ -521,10 +540,26 @@ async function initialize() {
   state.supabase = createClient(config.supabaseUrl, config.supabasePublishableKey, {
     auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
   });
+  friendUI = setupFriendConnection({
+    client: state.supabase, deviceId: state.device.id,
+    onConnectionChange: async (connection) => {
+      state.friend = connection;
+      state.pending.clear();
+      state.latestFile = null;
+      $('#receivedFile').classList.add('hidden');
+      $('#fileTransferStatus').textContent = connection
+        ? '연결한 기기로 파일을 보냅니다. 상대는 연결 중에 다운로드할 수 있어요.'
+        : '파일은 계정 전용 저장소에 24시간 보관됩니다.';
+      $('#targetDialog').close();
+      if (state.session) await openAccountChannel(state.session);
+    },
+  });
   setupEmailLogin({ client: state.supabase, onSession: showSignedIn, showMessage });
   clipBridge.onAuthCallback(handleAuthCallback).catch((error) => showMessage(`로그인 연결을 준비하지 못했습니다: ${error.message}`, true));
   state.supabase.auth.onAuthStateChange((event, session) => {
     if (event === 'SIGNED_OUT') {
+      friendUI.stop();
+      state.friend = null;
       state.session = null;
       ++channelGeneration;
       clearTimeout(state.reconnectTimer);

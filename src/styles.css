@@ -115,3 +115,21 @@ input:focus { border-color: #168f83; box-shadow: 0 0 0 3px rgba(35,181,165,.16);
 .code-actions { display: flex; justify-content: space-between; gap: 12px; margin-top: 12px; }
 .code-actions button { padding: 5px 0; border: 0; background: transparent; color: #667478; font-size: 11px; }
 .email-form input:read-only { color: #667478; background: #f0f3f0; }
+
+.friend-panel { grid-column: 1 / -1; width: 100%; margin-top: 20px; padding: 20px; border: 1px solid #b8c5c2; background: #fff; color: #17212b; }
+.friend-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.friend-panel h3 { margin: 0 0 8px; font-size: 16px; }
+.friend-panel p { font-size: 13px; line-height: 1.6; }
+.friend-heading p { margin: 0 0 16px; color: #667478; }
+.friend-button { padding: 10px 14px; border: 1px solid #167f75; background: #167f75; color: #fff; font-size: 13px; cursor: pointer; flex-shrink: 0; }
+.friend-button.secondary { background: #fff; color: #08675d; }
+.friend-button:disabled { opacity: .5; cursor: not-allowed; }
+.friend-button:focus-visible { outline: 3px solid #23b5a5; outline-offset: 3px; }
+.friend-code-display { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin: 16px 0; }
+.friend-code-display output { font-family: monospace; font-size: 22px; letter-spacing: .05em; user-select: all; overflow-wrap: anywhere; }
+.friend-code-display small { flex-basis: 100%; color: #667478; }
+.friend-join-form label { display: block; margin: 18px 0 7px; font-size: 13px; }
+.friend-join-form > div { display: flex; gap: 8px; }
+.friend-join-form input { margin: 0; min-width: 0; width: 100%; padding: 11px; border: 1px solid #aeb9b7; background: #fbfcfa; color: #17212b; font: inherit; }
+.friend-message { margin: 14px 0 0; color: #08675d; min-height: 21px; }
+.friend-message.is-error { color: #a33c2e; }
