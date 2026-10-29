@@ -8037,6 +8037,8 @@ Option 2: Install and provide the "ws" package:
       $2("friendMessage").classList.toggle("is-error", error);
     }
     function render() {
+      const summary = root.querySelector("#friendSummaryStatus");
+      if (summary) summary.textContent = connection?.status === "connected" ? peerConnected ? "\uC5F0\uACB0\uB428" : "\uC5F0\uACB0 \uC911\u2026" : connection?.status === "waiting" ? "\uCF54\uB4DC \uBC1C\uAE09\uB428" : "\uC784\uC2DC \uCF54\uB4DC\uB85C \uC5F0\uACB0";
       const connected = connection?.status === "connected";
       const waiting = connection?.status === "waiting";
       const expired = waiting && Date.parse(connection.expires_at) <= Date.now();
@@ -8179,7 +8181,131 @@ Option 2: Install and provide the "ws" package:
         if (peerConnected !== value) {
           peerConnected = value;
           message(value ? "\uAE30\uAE30\uC640 \uC5F0\uACB0\uB410\uC5B4\uC694" : "\uCE5C\uAD6C\uAC00 \uB2E4\uC2DC \uC5F0\uACB0\uB418\uAE30\uB97C \uAE30\uB2E4\uB9AC\uACE0 \uC788\uC5B4\uC694.");
+          render();
         }
+      }
+    };
+  }
+
+  // site/account-menu.js
+  var INVITE_STORAGE = "clipbridge-tester-invite";
+  function testerInviteUrl(token) {
+    if (!/^[0-9a-f]{64}$/.test(token)) throw new Error("invalid_invite");
+    return `https://clipbridge.duckdns.org/app/#tester=${token}`;
+  }
+  function setupAccountMenu({ client, root = document, storage = sessionStorage, page = window }) {
+    const $2 = (id) => root.querySelector(`#${id}`);
+    let session;
+    let generation = 0;
+    let busy = false;
+    const fragment = new URLSearchParams(page.location.hash.slice(1));
+    const token = fragment.get("tester");
+    if (token && /^[0-9a-f]{64}$/i.test(token)) {
+      storage.setItem(INVITE_STORAGE, token.toLowerCase());
+      fragment.delete("tester");
+      page.history.replaceState(null, "", page.location.pathname + page.location.search + (fragment.size ? "#" + fragment : ""));
+    }
+    if (storage.getItem(INVITE_STORAGE)) {
+      $2("testerNotice").classList.remove("hidden");
+      $2("testerNotice").textContent = "\uD14C\uC2A4\uD130 \uCD08\uB300 \uB9C1\uD06C\uC785\uB2C8\uB2E4. \uB85C\uADF8\uC778\uD558\uBA74 Pro \uB4F1\uB85D\uC774 \uC644\uB8CC\uB429\uB2C8\uB2E4.";
+    }
+    async function rpc(name, args) {
+      const { data, error } = await client.rpc(name, args).abortSignal(AbortSignal.timeout(12e3));
+      if (error) throw error;
+      return data;
+    }
+    function render(access) {
+      $2("issueTesterLink").classList.toggle("hidden", !access.developer);
+      $2("accountRole").textContent = access.developer ? "\uAC1C\uBC1C\uC790" : access.pro ? "Pro \uC0AC\uC6A9 \uC911" : "\uBB34\uB8CC \uACC4\uC815";
+      $2("proStatus").textContent = access.pro ? "Pro \uB4F1\uB85D \uC644\uB8CC \xB7 \uD30C\uC77C \uC804\uC1A1\uC744 \uC0AC\uC6A9\uD560 \uC218 \uC788\uC5B4\uC694." : "Pro \uACC4\uC815\uC740 \uCD5C\uB300 2GB \uD30C\uC77C\uC744 \uBCF4\uB0BC \uC218 \uC788\uC5B4\uC694.";
+    }
+    async function refresh() {
+      if (!session) return;
+      const current = generation;
+      try {
+        const access = await rpc("get_account_access");
+        if (current === generation) render(access);
+      } catch {
+        if (current === generation) $2("accountMenuMessage").textContent = "\uACC4\uC815 \uC0C1\uD0DC\uB97C \uD655\uC778\uD558\uC9C0 \uBABB\uD588\uC5B4\uC694. \uB2E4\uC2DC \uC5F4\uC5B4\uC8FC\uC138\uC694.";
+      }
+    }
+    $2("accountMenu").addEventListener("toggle", () => {
+      if ($2("accountMenu").open) refresh();
+    });
+    root.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") $2("accountMenu").open = false;
+    });
+    root.addEventListener("click", (event) => {
+      if (!$2("accountMenu").contains(event.target)) $2("accountMenu").open = false;
+    });
+    $2("issueTesterLink").addEventListener("click", async () => {
+      if (busy || !session) return;
+      busy = true;
+      const current = generation;
+      $2("issueTesterLink").disabled = true;
+      $2("accountMenuMessage").textContent = "\uB9C1\uD06C \uBC1C\uAE09 \uC911\u2026";
+      try {
+        const data = await rpc("create_tester_invite");
+        if (current !== generation) return;
+        $2("testerInviteUrl").value = testerInviteUrl(data.token);
+        $2("testerInviteResult").classList.remove("hidden");
+        $2("accountMenuMessage").textContent = "\uD55C \uBA85\uC774 \uC0AC\uC6A9\uD560 \uC218 \uC788\uB294 \uB9C1\uD06C\uC785\uB2C8\uB2E4. 7\uC77C \uC548\uC5D0 \uB4F1\uB85D\uD574 \uC8FC\uC138\uC694.";
+      } catch {
+        if (current === generation) $2("accountMenuMessage").textContent = "\uB9C1\uD06C\uB97C \uBC1C\uAE09\uD558\uC9C0 \uBABB\uD588\uC5B4\uC694. \uAC1C\uBC1C\uC790 \uACC4\uC815\uACFC \uC5F0\uACB0\uC744 \uD655\uC778\uD558\uC138\uC694.";
+      } finally {
+        busy = false;
+        $2("issueTesterLink").disabled = false;
+      }
+    });
+    $2("copyTesterLink").addEventListener("click", async () => {
+      try {
+        await page.navigator.clipboard.writeText($2("testerInviteUrl").value);
+        $2("accountMenuMessage").textContent = "\uD14C\uC2A4\uD130 \uB9C1\uD06C\uB97C \uBCF5\uC0AC\uD588\uC5B4\uC694.";
+      } catch {
+        $2("testerInviteUrl").focus();
+        $2("testerInviteUrl").select();
+        $2("accountMenuMessage").textContent = "\uB9C1\uD06C\uB97C \uC9C1\uC811 \uBCF5\uC0AC\uD574 \uC8FC\uC138\uC694.";
+      }
+    });
+    return {
+      async start(value) {
+        session = value;
+        const current = ++generation;
+        $2("accountMenu").classList.remove("hidden");
+        $2("menuAccountEmail").textContent = value.user.email || "\uB0B4 \uACC4\uC815";
+        $2("accountRole").textContent = "\uACC4\uC815 \uD655\uC778 \uC911";
+        $2("accountMenuMessage").textContent = "";
+        $2("testerInviteUrl").value = "";
+        $2("testerInviteResult").classList.add("hidden");
+        $2("issueTesterLink").classList.add("hidden");
+        const pending = storage.getItem(INVITE_STORAGE);
+        if (pending) {
+          $2("testerNotice").classList.remove("hidden");
+          $2("testerNotice").textContent = "Pro \uB4F1\uB85D \uC911\u2026";
+          try {
+            const access = await rpc("redeem_tester_invite", { p_token: pending });
+            if (current !== generation) return;
+            storage.removeItem(INVITE_STORAGE);
+            $2("testerNotice").textContent = access.pro ? "Pro \uB4F1\uB85D \uC644\uB8CC" : "\uC774 \uCD08\uB300\uC758 Pro \uAD8C\uD55C\uC774 \uD574\uC81C\uB418\uC5B4 \uC788\uC5B4\uC694.";
+            render(access);
+          } catch (error) {
+            if (current !== generation) return;
+            const message = error.message || String(error);
+            const invalid = /invite_(used|expired)|invalid_invite/.test(message);
+            if (invalid) storage.removeItem(INVITE_STORAGE);
+            $2("testerNotice").textContent = invalid ? "\uB9CC\uB8CC\uB418\uC5C8\uAC70\uB098 \uC0AC\uC6A9\uB41C \uD14C\uC2A4\uD130 \uB9C1\uD06C\uC785\uB2C8\uB2E4. \uC0C8 \uB9C1\uD06C\uB97C \uC694\uCCAD\uD574 \uC8FC\uC138\uC694." : "Pro \uB4F1\uB85D\uC744 \uC644\uB8CC\uD558\uC9C0 \uBABB\uD588\uC5B4\uC694. \uC5F0\uACB0\uC744 \uD655\uC778\uD558\uACE0 \uB2E4\uC2DC \uC5F4\uC5B4\uC8FC\uC138\uC694.";
+          }
+        }
+        await refresh();
+      },
+      stop() {
+        ++generation;
+        session = null;
+        $2("accountMenu").open = false;
+        $2("accountMenu").classList.add("hidden");
+        $2("issueTesterLink").classList.add("hidden");
+        $2("testerInviteUrl").value = "";
+        $2("testerInviteResult").classList.add("hidden");
       }
     };
   }
@@ -8191,6 +8317,7 @@ Option 2: Install and provide the "ws" package:
   var state = { session: null, channel: null, deviceId: null, latest: null, latestFile: null, seenIds: /* @__PURE__ */ new Set(), friend: null };
   var channelGeneration = 0;
   var friendUI;
+  var accountMenu;
   var reconnectTimer;
   async function acknowledge(payload, copied) {
     if (!state.channel) return;
@@ -8334,6 +8461,7 @@ Option 2: Install and provide the "ws" package:
     $("#receiverView").classList.remove("hidden");
     $("#accountEmail").textContent = session.user.email || "";
     setPill("\uC5F0\uACB0 \uC911");
+    await accountMenu.start(session);
     await friendUI.start(session);
     if (!state.channel) await openChannel(session);
   }
@@ -8388,6 +8516,7 @@ Option 2: Install and provide the "ws" package:
   });
   async function initialize() {
     state.deviceId = getDeviceId();
+    accountMenu = setupAccountMenu({ client: supabase });
     friendUI = setupFriendConnection({
       client: supabase,
       deviceId: state.deviceId,
@@ -8413,6 +8542,7 @@ Option 2: Install and provide the "ws" package:
         }), 0);
       }
       if (event === "SIGNED_OUT") {
+        accountMenu.stop();
         friendUI.stop();
         state.friend = null;
         state.session = null;

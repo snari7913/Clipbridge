@@ -32,6 +32,13 @@
 6. Realtime Settings에서 **Allow public access**를 끕니다.
 7. Project Settings의 Project URL과 Publishable key는 앱 빌드 설정에 포함합니다. 이 작업은 개발자가 배포 전에 한 번만 합니다. Secret/service-role key는 절대 앱에 넣지 마세요.
 8. 임시 코드 연결을 사용하려면 [`supabase/friend-connections.sql`](supabase/friend-connections.sql)을 SQL Editor에서 실행합니다. 기존 프로젝트에서는 `setup.sql` 전체를 다시 실행하지 않고 이 추가 SQL만 적용합니다.
+9. 개발자 전용 테스터 초대와 Pro 등록은 [`supabase/beta-testers.sql`](supabase/beta-testers.sql)을 적용합니다.
+
+## 베타 테스터 초대
+
+로그인 후 오른쪽 위 계정 메뉴에서 내 계정과 Pro 상태를 확인할 수 있습니다. 이메일 인증이 완료된 `snari7913@gmail.com` 계정에만 **테스터 링크 발급**이 표시되며 서버에서도 이 계정만 발급할 수 있습니다.
+
+발급한 링크는 7일 동안 한 명이 사용할 수 있습니다. 링크를 받은 사람이 열고 자기 계정으로 로그인하면 **Pro 등록 완료**가 표시됩니다. 이미 로그인했다면 바로 등록됩니다. 기존 유료 Pro의 조건은 덮어쓰지 않으며, 베타 Pro는 별도 만료 없이 유지됩니다. 사용한 링크로 해제된 권한을 다시 활성화할 수는 없습니다.
 
 ## 임시 코드로 다른 계정의 기기 연결
 

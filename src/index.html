@@ -21,7 +21,17 @@
           <p>로그인한 기기의 클립보드를 이어줍니다.</p>
         </div>
         <div id="connectionBadge" class="badge offline">연결 안 됨</div>
+        <details id="accountMenu" class="account-menu hidden">
+          <summary aria-label="계정 메뉴">☰</summary>
+          <div class="account-dropdown">
+            <strong id="menuAccountEmail">내 계정</strong><span id="accountRole">계정 확인 중</span>
+            <button id="issueTesterLink" class="friend-button hidden" type="button">테스터 링크 발급</button>
+            <div id="testerInviteResult" class="hidden"><label for="testerInviteUrl">테스터 초대 링크</label><input id="testerInviteUrl" readonly /><button id="copyTesterLink" class="friend-button secondary" type="button">링크 복사</button></div>
+            <p id="accountMenuMessage" role="status" aria-live="polite"></p>
+          </div>
+        </details>
       </header>
+      <aside id="testerNotice" class="tester-notice hidden" role="status" aria-live="polite"></aside>
 
       <section id="setupView" class="setup-view">
         <div class="intro">
@@ -81,17 +91,11 @@
           </label>
           <button id="logoutButton" class="quiet" type="button">로그아웃</button>
         </footer>
-        <section class="friend-panel" aria-labelledby="friendTitle">
-          <div class="friend-heading"><div><h3 id="friendTitle">다른 계정의 기기 연결</h3><p>각자 로그인한 뒤 임시 코드를 주고받으세요. 연결 중에는 선택한 상대 기기로만 전송합니다.</p></div><button id="friendDisconnect" class="friend-button secondary hidden" type="button">연결 해제</button></div>
-          <button id="createFriendCode" class="friend-button" type="button">임시 코드 발급</button>
-          <div id="friendCodeDisplay" class="friend-code-display hidden"><output id="friendCodeValue" aria-label="임시 연결 코드"></output><button id="copyFriendCode" class="friend-button secondary" type="button">코드 복사</button><small id="friendCodeExpiry"></small></div>
-          <form id="friendJoinForm" class="friend-join-form"><label for="friendCodeInput">받은 코드 입력</label><div><input id="friendCodeInput" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" placeholder="AB12-CD34-EF56" required /><button id="joinFriendButton" class="friend-button" type="submit">기기 연결</button></div></form>
-          <p id="friendMessage" class="friend-message" role="status" aria-live="polite">코드는 발급 후 10분 동안, 한 번만 사용할 수 있어요.</p>
-        </section>
-        <section class="file-transfer">
+
+        <section id="proPanel" class="file-transfer">
           <div>
             <span class="pro-label">PRO · 베타</span>
-            <h3>최대 2GB 파일 보내기</h3>
+            <h3>최대 2GB 파일 보내기</h3><small id="proStatus">Pro 상태 확인 중</small>
             <p id="fileTransferStatus">파일은 계정 전용 저장소에 24시간 보관됩니다.</p>
           </div>
           <button id="sendFileButton" class="file-button" type="button">파일 보내기</button>
@@ -103,6 +107,16 @@
           </div>
           <button id="downloadFileButton" class="file-button secondary" type="button">다운로드</button>
         </section>
+        <details class="friend-panel" aria-labelledby="friendTitle">
+          <summary><strong id="friendTitle">다른 계정의 기기 연결</strong><span id="friendSummaryStatus">임시 코드로 연결</span></summary>
+          <div class="friend-content">
+          <div class="friend-heading"><div><p>각자 로그인한 뒤 임시 코드를 주고받으세요. 연결 중에는 선택한 상대 기기로만 전송합니다.</p></div><button id="friendDisconnect" class="friend-button secondary hidden" type="button">연결 해제</button></div>
+          <button id="createFriendCode" class="friend-button" type="button">임시 코드 발급</button>
+          <div id="friendCodeDisplay" class="friend-code-display hidden"><output id="friendCodeValue" aria-label="임시 연결 코드"></output><button id="copyFriendCode" class="friend-button secondary" type="button">코드 복사</button><small id="friendCodeExpiry"></small></div>
+          <form id="friendJoinForm" class="friend-join-form"><label for="friendCodeInput">받은 코드 입력</label><div><input id="friendCodeInput" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" placeholder="AB12-CD34-EF56" required /><button id="joinFriendButton" class="friend-button" type="submit">기기 연결</button></div></form>
+          <p id="friendMessage" class="friend-message" role="status" aria-live="polite">코드는 발급 후 10분 동안, 한 번만 사용할 수 있어요.</p>
+          </div>
+        </details>
       </section>
     </main>
 

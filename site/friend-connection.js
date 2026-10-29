@@ -40,6 +40,8 @@ export function setupFriendConnection({ client, deviceId, root = document, onCon
   }
 
   function render() {
+    const summary = root.querySelector('#friendSummaryStatus');
+    if (summary) summary.textContent = connection?.status === 'connected' ? (peerConnected ? '연결됨' : '연결 중…') : connection?.status === 'waiting' ? '코드 발급됨' : '임시 코드로 연결';
     const connected = connection?.status === 'connected';
     const waiting = connection?.status === 'waiting';
     const expired = waiting && Date.parse(connection.expires_at) <= Date.now();
@@ -172,6 +174,7 @@ export function setupFriendConnection({ client, deviceId, root = document, onCon
       if (peerConnected !== value) {
         peerConnected = value;
         message(value ? '기기와 연결됐어요' : '친구가 다시 연결되기를 기다리고 있어요.');
+        render();
       }
     },
   };

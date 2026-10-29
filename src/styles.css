@@ -133,3 +133,29 @@ input:focus { border-color: #168f83; box-shadow: 0 0 0 3px rgba(35,181,165,.16);
 .friend-join-form input { margin: 0; min-width: 0; width: 100%; padding: 11px; border: 1px solid #aeb9b7; background: #fbfcfa; color: #17212b; font: inherit; }
 .friend-message { margin: 14px 0 0; color: #08675d; min-height: 21px; }
 .friend-message.is-error { color: #a33c2e; }
+
+/* Compact device pairing and account actions. */
+.friend-panel { padding: 0; margin-top: 14px; }
+.friend-panel > summary { display: flex; align-items: center; gap: 12px; padding: 15px 16px; cursor: pointer; list-style: none; }
+.friend-panel > summary::-webkit-details-marker { display: none; }
+.friend-panel > summary strong { font-size: 14px; }
+.friend-panel > summary span { margin-left: auto; color: #667478; font-size: 11px; }
+.friend-panel > summary::after { content: '⌄'; color: #167f75; }
+.friend-panel[open] > summary::after { transform: rotate(180deg); }
+.friend-content { padding: 0 16px 16px; border-top: 1px solid #e5e9e6; }
+.friend-content .friend-heading { padding-top: 14px; }
+.account-menu { position: relative; flex: 0 0 auto; color: #17212b; }
+.account-menu > summary { display: block; padding: 6px 10px; font-size: 21px; line-height: 1; border: 1px solid #cad1cf; background: #fff; cursor: pointer; list-style: none; }
+.account-menu > summary::-webkit-details-marker { display: none; }
+.account-dropdown { position: absolute; right: 0; top: calc(100% + 8px); z-index: 50; width: min(310px, calc(100vw - 44px)); padding: 18px; background: #fff; border: 1px solid #b8c5c2; box-shadow: 5px 5px 0 #dce2df; }
+.account-dropdown > strong, .account-dropdown > span { display: block; overflow-wrap: anywhere; }
+.account-dropdown > strong { font-size: 14px; }
+.account-dropdown > span { margin: 7px 0 14px; color: #167f75; font-size: 12px; }
+.account-dropdown input { box-sizing: border-box; width: 100%; min-width: 0; padding: 9px; margin: 6px 0 10px; border: 1px solid #aeb9b7; font: inherit; font-size: 12px; }
+.account-dropdown label { display: block; margin: 14px 0 0; font-size: 12px; }
+.account-dropdown p { margin: 12px 0 0; color: #667478; font-size: 12px; line-height: 1.5; }
+.tester-notice { padding: 14px 18px; margin-top: 18px; background: #d8f3ee; color: #08675d; font-size: 14px; }
+.pro-card { margin-top: 18px; padding: 18px; background: #fff; border: 1px solid #b8c5c2; }
+.pro-card h3 { margin: 6px 0; }
+.pro-card p, .pro-card a { font-size: 13px; }
+#proStatus { display: block; color: #167f75; font-size: 12px; line-height: 1.5; margin-bottom: 5px; }

@@ -7,6 +7,7 @@ import { check } from '@tauri-apps/plugin-updater';
 import { relaunch } from '@tauri-apps/plugin-process';
 import { setupEmailLogin } from '../site/email-login.js';
 import { setupFriendConnection } from '../site/friend-connection.js';
+import { setupAccountMenu } from '../site/account-menu.js';
 import { withTimeout, needsReconnect, validClipboardPayload } from './desktop-recovery.js';
 import { updateErrorMessage } from './update-errors.js';
 import { performUpdate } from './update-flow.js';
@@ -48,6 +49,7 @@ const $ = (selector) => document.querySelector(selector);
 const state = { supabase: null, session: null, channel: null, device: null, enabled: true, seenIds: new Set(), peers: [], pending: new Map(), reconnectTimer: null, update: null, friend: null };
 let channelGeneration = 0;
 let friendUI;
+let accountMenu;
 const authCallbacks = new Set();
 const applyingIds = new Set();
 let recovering = false;
@@ -390,6 +392,7 @@ async function showSignedIn(session) {
   $('#accountEmail').textContent = session.user.email;
   $('#deviceName').textContent = state.device.name;
   $('#devicePlatform').textContent = state.device.platform === 'darwin' ? 'macOS' : state.device.platform === 'win32' ? 'Windows' : state.device.platform;
+  await accountMenu.start(session);
   await friendUI.start(session);
   if (!state.channel) await openAccountChannel(session);
 }
@@ -573,6 +576,7 @@ async function initialize() {
   state.supabase = createClient(config.supabaseUrl, config.supabasePublishableKey, {
     auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
   });
+  accountMenu = setupAccountMenu({ client: state.supabase });
   friendUI = setupFriendConnection({
     client: state.supabase, deviceId: state.device.id,
     onConnectionChange: async (connection) => {
@@ -591,6 +595,7 @@ async function initialize() {
   clipBridge.onAuthCallback(handleAuthCallback).catch((error) => showMessage(`로그인 연결을 준비하지 못했습니다: ${error.message}`, true));
   state.supabase.auth.onAuthStateChange((event, session) => {
     if (event === 'SIGNED_OUT') {
+      accountMenu.stop();
       friendUI.stop();
       state.friend = null;
       state.session = null;

@@ -1,6 +1,7 @@
 import { createClient } from '../node_modules/@supabase/supabase-js/dist/module/index.js';
 import { setupEmailLogin } from './email-login.js';
 import { setupFriendConnection } from './friend-connection.js';
+import { setupAccountMenu } from './account-menu.js';
 
 const SUPABASE_URL = 'https://mlhnaizofrknrydaxpuo.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_PyeNPMJ28i0t-8iBhcvTAQ_T1Hgin5K';
@@ -8,6 +9,7 @@ const $ = (selector) => document.querySelector(selector);
 const state = { session: null, channel: null, deviceId: null, latest: null, latestFile: null, seenIds: new Set(), friend: null };
 let channelGeneration = 0;
 let friendUI;
+let accountMenu;
 let reconnectTimer;
 
 async function acknowledge(payload, copied) {
@@ -162,6 +164,7 @@ async function showSignedIn(session) {
   $('#receiverView').classList.remove('hidden');
   $('#accountEmail').textContent = session.user.email || '';
   setPill('연결 중');
+  await accountMenu.start(session);
   await friendUI.start(session);
   if (!state.channel) await openChannel(session);
 }
@@ -215,6 +218,7 @@ $('#logoutButton').addEventListener('click', async () => {
 
 async function initialize() {
   state.deviceId = getDeviceId();
+  accountMenu = setupAccountMenu({ client: supabase });
   friendUI = setupFriendConnection({
     client: supabase, deviceId: state.deviceId,
     onConnectionChange: async (connection) => {
@@ -238,6 +242,7 @@ async function initialize() {
       setTimeout(() => supabase.realtime.setAuth(session.access_token).catch(() => {}), 0);
     }
     if (event === 'SIGNED_OUT') {
+      accountMenu.stop();
       friendUI.stop();
       state.friend = null;
       state.session = null;

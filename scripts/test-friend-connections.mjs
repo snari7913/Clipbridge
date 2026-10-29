@@ -27,6 +27,7 @@ try {
   run('pg_ctl', ['-D', data, '-l', join(temporary, 'postgres.log'), '-o', `-k ${temporary} -h ''`, 'start']);
   started = true;
   run('psql', ['-h', temporary, '-d', 'postgres', '-v', 'ON_ERROR_STOP=1', '-f', resolve(root, 'test/friend-connections.sql')]);
+  run('psql', ['-h', temporary, '-d', 'postgres', '-v', 'ON_ERROR_STOP=1', '-f', resolve(root, 'test/beta-testers.sql')]);
   const connection = ['-h', temporary, '-d', 'postgres', '-v', 'ON_ERROR_STOP=1', '-Atq'];
   const code = run('psql', [...connection, '-c', `
     set request.jwt.claim.sub = '00000000-0000-4000-8000-000000000001';
@@ -45,6 +46,24 @@ try {
   assert.equal(competingClaims.filter((result) => result.status === 'connected').length, 1);
   assert.equal(competingClaims.filter((result) => result.error === 'invalid_code').length, 1);
   console.log('Concurrent redemption: exactly one device accepted.');
+  const betaToken = run('psql', [...connection, '-c', `
+    update auth.users set email_confirmed_at=now() where id='00000000-0000-4000-8000-000000000001';
+    set request.jwt.claim.sub = '00000000-0000-4000-8000-000000000001';
+    set role authenticated;
+    select public.create_tester_invite()->>'token';
+  `], true).trim();
+  assert.match(betaToken, /^[0-9a-f]{64}$/);
+  const betaClaims = await Promise.allSettled([2, 3].map(async user => {
+    const { stdout } = await promisify(execFile)(bin ? join(bin,'psql') : 'psql', [...connection,'-c', `
+      set request.jwt.claim.sub = '00000000-0000-4000-8000-00000000000${user}';
+      set role authenticated;
+      select public.redeem_tester_invite('${betaToken}');
+    `], { timeout: 30_000 });
+    return JSON.parse(stdout.trim());
+  }));
+  assert.equal(betaClaims.filter(result => result.status==='fulfilled' && result.value.pro).length,1);
+  assert.equal(betaClaims.filter(result => result.status==='rejected' && result.reason.message.includes('invite_used')).length,1);
+  console.log('Concurrent beta redemption: exactly one account accepted.');
   console.log('Friend connection SQL integration checks passed.');
 } finally {
   if (started) run('pg_ctl', ['-D', data, '-m', 'immediate', 'stop']);
