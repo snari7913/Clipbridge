@@ -1,17 +1,9 @@
 [package]
 name = "clipbridge"
-version = "0.4.0"
+version = "0.4.1"
 description = "Native clipboard sync for Windows and macOS"
 authors = ["Clipbridge"]
 edition = "2024"
-
-[features]
-updater-smoke = []
-
-[[bin]]
-name = "updater-smoke"
-path = "../.github/scripts/windows-updater-smoke.rs"
-required-features = ["updater-smoke"]
 
 [lib]
 name = "clipbridge_lib"

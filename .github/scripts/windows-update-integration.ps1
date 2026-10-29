@@ -17,6 +17,15 @@ Write-Output "Baseline version: $baselineVersion; baseline contains current upda
 Get-Process clipbridge -ErrorAction SilentlyContinue | Stop-Process -Force
 $env:TAURI_CONFIG = '{"version":"0.3.2","app":{"windows":[]}}'
 $env:CLIPBRIDGE_UPGRADE_RESULT = Join-Path $env:RUNNER_TEMP 'windows-upgrade-result.json'
+Add-Content src-tauri/Cargo.toml @'
+
+[features]
+updater-smoke = []
+[[bin]]
+name = "updater-smoke"
+path = "../.github/scripts/windows-updater-smoke.rs"
+required-features = ["updater-smoke"]
+'@
 cargo run --locked --manifest-path src-tauri/Cargo.toml --bin updater-smoke --features updater-smoke,tauri/custom-protocol
 if ($LASTEXITCODE -ne 0) { throw 'Native updater failed; inspect windows-upgrade-result.json.' }
 $deadline = (Get-Date).AddSeconds(90)

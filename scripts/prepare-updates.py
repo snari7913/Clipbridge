@@ -64,7 +64,7 @@ def prepare(artifacts, root):
         platforms[platform] = {'url': f'{base_url}/{version}/{name}', 'signature': signatures[platform]}
     manifest = {
         'version': version,
-        'notes': '10분 유효 임시 코드로 다른 계정의 기기를 연결하고 텍스트와 파일을 보낼 수 있어요. 재접속 시 놓친 파일도 다시 표시합니다.',
+        'notes': (root / 'site/updates/notes.txt').read_text().strip() if (root / 'site/updates/notes.txt').exists() else 'Clipbridge 새 버전 업데이트',
         'pub_date': datetime.now(timezone.utc).isoformat(),
         'platforms': platforms,
     }

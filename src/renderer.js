@@ -8,6 +8,8 @@ import { relaunch } from '@tauri-apps/plugin-process';
 import { setupEmailLogin } from '../site/email-login.js';
 import { setupFriendConnection } from '../site/friend-connection.js';
 import { withTimeout, needsReconnect, validClipboardPayload } from './desktop-recovery.js';
+import { updateErrorMessage } from './update-errors.js';
+import { performUpdate } from './update-flow.js';
 
 const clipBridge = {
   getDeviceInfo: () => invoke('get_device_info'),
@@ -113,34 +115,53 @@ async function checkForUpdate() {
     $('#updateBanner').classList.remove('hidden');
     logEvent('update-available', { version: update.version });
   } catch (error) {
-    logEvent('update-check-error', { message: error.message });
+    logEvent('update-check-error', { message: updateErrorMessage(error) });
   }
 }
 
 $('#updateButton').addEventListener('click', async () => {
-  if (!state.update) return;
+  if (state.updating) return;
+  state.updating = true;
   const button = $('#updateButton');
   button.disabled = true;
+  button.textContent = '업데이트 확인 중…';
   let downloaded = 0;
   let total = 0;
+  let stage = 'download';
   try {
-    await state.update.downloadAndInstall((event) => {
+    const updated = await performUpdate({
+      check, previous: state.update, relaunch,
+      onUpdate: (update) => {
+        state.update = update;
+        if (update) $('#updateTitle').textContent = `Clipbridge ${update.version} 업데이트 가능`;
+      },
+      onStage: (value) => {
+        stage = value;
+        button.textContent = { check: '업데이트 확인 중…', download: '다운로드 준비 중…', install: '업데이트 설치 중…', restart: '설치 완료 · 다시 시작 중' }[value];
+      },
+      onProgress: (event) => {
       if (event.event === 'Started') total = event.data.contentLength || 0;
       if (event.event === 'Progress') downloaded += event.data.chunkLength;
       if (event.event === 'Finished') {
-        button.textContent = '설치 완료 · 다시 시작 중';
+        button.textContent = '다운로드 완료 · 서명 확인 중…';
       } else if (total > 0) {
         button.textContent = `업데이트 중 ${Math.min(100, Math.round((downloaded / total) * 100))}%`;
       } else {
         button.textContent = '업데이트 내려받는 중…';
       }
+      },
     });
-    await relaunch();
+    if (!updated) $('#updateBanner').classList.add('hidden');
   } catch (error) {
     button.disabled = false;
     button.textContent = '다시 시도';
-    $('#updateDetail').textContent = `업데이트하지 못했어요: ${error.message}`;
-    logEvent('update-install-error', { message: error.message });
+    const message = updateErrorMessage(error);
+    const label = { check: '업데이트 확인', download: '다운로드·서명 확인', install: '설치', restart: '다시 시작' }[error.stage || stage];
+    $('#updateDetail').textContent = `${label} 중 오류: ${message}`;
+    logEvent('update-install-error', { stage, message });
+  } finally {
+    state.updating = false;
+    button.disabled = false;
   }
 });
 
