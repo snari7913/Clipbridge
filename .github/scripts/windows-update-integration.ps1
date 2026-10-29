@@ -18,7 +18,11 @@ $expectedVersion = (Invoke-RestMethod 'https://clipbridge.duckdns.org/updates/la
 if (-not $baselineVersion.StartsWith('0.3.2')) { throw 'Unexpected baseline version.' }
 Write-Output "Baseline version: $baselineVersion"
 Get-Process clipbridge -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.Id -Force; $_.WaitForExit(10000) | Out-Null }
-$app = Start-Process -FilePath $exe -PassThru
+$start = [System.Diagnostics.ProcessStartInfo]::new($exe)
+$start.UseShellExecute = $false
+$start.Environment['WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS'] = $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS
+$start.Environment['WEBVIEW2_USER_DATA_FOLDER'] = $env:WEBVIEW2_USER_DATA_FOLDER
+$app = [System.Diagnostics.Process]::Start($start)
 try {
   $windowDeadline = (Get-Date).AddSeconds(45)
   do {
@@ -27,6 +31,8 @@ try {
     if ($app.HasExited) { throw "Baseline app exited: $($app.ExitCode)" }
   } until ($app.MainWindowHandle -ne 0 -or (Get-Date) -ge $windowDeadline)
   Write-Output "Baseline window: $($app.MainWindowTitle)"
+  $webviews = @(Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'")
+  Write-Output "WebView processes: $($webviews.Count); debugger flag present: $([bool]($webviews | Where-Object { $_.CommandLine -like '*remote-debugging-port=9222*' }))"
   $result = Join-Path $env:RUNNER_TEMP 'windows-upgrade-result.json'
   node (Join-Path $PSScriptRoot 'windows-updater-probe.mjs') $result
   if ($LASTEXITCODE -ne 0) { throw 'Native updater returned an error; inspect windows-upgrade-result.json.' }

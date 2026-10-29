@@ -6,7 +6,12 @@ let lastError = '';
 let observedTargets = [];
 for (let attempt = 0; attempt < 60; attempt++) {
   try {
-    const pages = await (await fetch('http://127.0.0.1:9222/json/list')).json();
+    let pages;
+    for (const host of ['127.0.0.1', 'localhost', '[::1]']) {
+      try { pages = await (await fetch('http://'+host+':9222/json/list')).json(); break; }
+      catch (error) { lastError = error.message; }
+    }
+    if (!pages) { await delay(500); continue; }
     observedTargets = pages.map(p => ({type:p.type,url:p.url}));
     target = pages.find(p => p.webSocketDebuggerUrl && p.url.includes('tauri'))
       || pages.find(p => p.webSocketDebuggerUrl && p.type !== 'browser');
