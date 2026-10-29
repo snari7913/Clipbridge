@@ -6,12 +6,19 @@ permissions:
 jobs:
   upgrade:
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          shared-key: build-windows
+      - run: npm ci
+      - run: npm run build:renderer
       - name: Upgrade installed 0.3.2 using the native updater
         shell: pwsh
         run: .github/scripts/windows-update-integration.ps1
