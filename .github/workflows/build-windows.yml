@@ -61,6 +61,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
+          shared-key: ${{ matrix.platform == 'windows' && 'build-windows' || 'build-desktop' }}
       - run: npm ci
       - name: Require original updater signing key
         if: inputs.publish_updates
