@@ -1,11 +1,15 @@
 {
-  "version": "0.2.2",
-  "notes": "앱 안에서 새 버전을 확인하고 바로 설치할 수 있습니다.",
-  "pub_date": "2026-10-04T18:50:00+09:00",
+  "version": "0.4.0",
+  "notes": "10분 유효 임시 코드로 다른 계정의 기기를 연결하고 텍스트와 파일을 보낼 수 있어요. 재접속 시 놓친 파일도 다시 표시합니다.",
+  "pub_date": "2026-10-29T11:21:30.574566+00:00",
   "platforms": {
+    "windows-x86_64": {
+      "url": "https://clipbridge.duckdns.org/updates/0.4.0/Clipbridge_0.4.0_x64-setup.exe",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSY05GaTdzY0ZmcjlWNXZNTC9YbE56cWRETEhDZlgzcngzd3JBdDd6ZXN5OVlzZHVDYU9DY3Z4WldoL3h1RWcxZXNpNWtxd2I5Mm5RYzFoUmMwMmVzQlJQZ1EwVFVpZ1FVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzkzMjcyODYzCWZpbGU6Q2xpcGJyaWRnZV8wLjQuMF94NjQtc2V0dXAuZXhlCXZlcnNpb246MC40LjAKUDFGVTE1L0xkd2NVVjUrNENLemJrOGwwL0E1T0xmRWlmWlZrME1PcjRHY2tsUlk5RFdQbmlab3l5SUN0WDZlK1U0S0hLN3pKb3pOSTQ3d2Z6Q0lPQ0E9PQo="
+    },
     "darwin-aarch64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSY05GaTdzY0ZmcnhuWWNsZXFqeXlJWTBMR3RFdytRSGg2dm81bFpUTTJPYTBHZGpIeklHTmZFME5NRVhFQlVQZHhTc1lOQ3JLdDdTUHhoKzBkZ2hldWI3NmJiMUVqYkFrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzkxMTA3MzMzCWZpbGU6Q2xpcGJyaWRnZS5hcHAudGFyLmd6CXZlcnNpb246MC4yLjIKUE5NOU9GcFlYVlh6aDFCblJqMWlKMkdLbUpTdlJodTVJSVozQ2c3ajg3U2VITHdjdnBFZ3gzMGpzTTRveTZBWlBWR1Nja2NMKzNNOU5IaW9zZVVoQnc9PQo=",
-      "url": "https://pub-c5de4dfd2478442c82d1dcff170e7085.r2.dev/Clipbridge-0.2.2-darwin-aarch64.app.tar.gz"
+      "url": "https://clipbridge.duckdns.org/updates/0.4.0/Clipbridge-0.4.0-darwin-aarch64.app.tar.gz",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSY05GaTdzY0ZmcjJiR2k1NmlwZmhwZGF4TDE3TG9QZUhVMHJ0OGw4dUxVT3Z1cm9DSDRLTmZ4anlWdHJoVGJvcUJuYWNyZDVHc1E4OXpzWGlNWUllSU9Dd1lOcEEvVndRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzkzMjcyNjE4CWZpbGU6Q2xpcGJyaWRnZS5hcHAudGFyLmd6CXZlcnNpb246MC40LjAKb29oV2ZPUHdxRzVrTWt3VTRJUVhLK2o4SkpwMHQrQzVpYWllOXdEeXNJNno4ZEUzaXRMK2s3YjA3QlB0RmZZbWNzNlVpM3ladjIwMVdQQ3ZMSEhNQ2c9PQo="
     }
   }
 }
