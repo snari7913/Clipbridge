@@ -1,0 +1,51 @@
+name: Check updater signing
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  signing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check original signing key availability
+        id: key
+        env:
+          SIGNING_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if [ -n "$SIGNING_KEY" ]; then
+            echo 'available=true' >> "$GITHUB_OUTPUT"
+            echo 'Original updater signing key is available.'
+          else
+            echo 'available=false' >> "$GITHUB_OUTPUT"
+            echo 'Original updater signing key is not configured in repository secrets.'
+          fi
+      - uses: actions/setup-node@v4
+        if: steps.key.outputs.available == 'true'
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install verification tools
+        if: steps.key.outputs.available == 'true'
+        run: npm ci && sudo apt-get update && sudo apt-get install -y minisign
+      - name: Sign a verification payload with the original key
+        if: steps.key.outputs.available == 'true'
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          printf 'Clipbridge updater signing verification\n' > /tmp/clipbridge-updater-check
+          npx tauri signer sign --app-version 0.4.0 /tmp/clipbridge-updater-check
+      - name: Verify against the public key trusted by installed apps
+        if: steps.key.outputs.available == 'true'
+        run: |
+          python3 - <<'PY'
+          import base64,json,pathlib,subprocess
+          key=base64.b64decode(json.loads(pathlib.Path('src-tauri/tauri.conf.json').read_text())['plugins']['updater']['pubkey']).decode().splitlines()[-1]
+          sig=pathlib.Path('/tmp/clipbridge-updater-check.sig')
+          raw=sig.read_bytes()
+          if not raw.startswith(b'untrusted comment:'):
+              sig.write_bytes(base64.b64decode(raw))
+          subprocess.run(['minisign','-Vm','/tmp/clipbridge-updater-check','-x',str(sig),'-P',key],check=True)
+          PY
