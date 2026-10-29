@@ -122,9 +122,11 @@ async function checkForUpdate() {
 $('#updateButton').addEventListener('click', async () => {
   if (state.updating) return;
   state.updating = true;
+  const attempt = state.updateAttempt = (state.updateAttempt || 0) + 1;
   const button = $('#updateButton');
   button.disabled = true;
   button.textContent = '업데이트 확인 중…';
+  $('#updateDetail').textContent = '업데이트 정보를 다시 확인하고 있습니다.';
   let downloaded = 0;
   let total = 0;
   let stage = 'download';
@@ -133,13 +135,17 @@ $('#updateButton').addEventListener('click', async () => {
       check, previous: state.update, relaunch,
       onUpdate: (update) => {
         state.update = update;
-        if (update) $('#updateTitle').textContent = `Clipbridge ${update.version} 업데이트 가능`;
+        if (update) {
+          $('#updateTitle').textContent = `Clipbridge ${update.version} 업데이트 가능`;
+          $('#updateDetail').textContent = update.body || '새 버전을 내려받습니다.';
+        }
       },
       onStage: (value) => {
         stage = value;
         button.textContent = { check: '업데이트 확인 중…', download: '다운로드 준비 중…', install: '업데이트 설치 중…', restart: '설치 완료 · 다시 시작 중' }[value];
       },
       onProgress: (event) => {
+      if (!state.updating || state.updateAttempt !== attempt) return;
       if (event.event === 'Started') total = event.data.contentLength || 0;
       if (event.event === 'Progress') downloaded += event.data.chunkLength;
       if (event.event === 'Finished') {
