@@ -1,0 +1,104 @@
+import { LEGAL_VERSION, LEGAL_DOCUMENTS } from './legal-content.js';
+
+const PENDING = 'clipbridge-legal-consent';
+
+export function setupLegalConsent({ client, root = document, storage = sessionStorage }) {
+  const dialog = root.createElement('dialog');
+  dialog.className = 'legal-dialog';
+  dialog.setAttribute('aria-labelledby', 'legalTitle');
+  dialog.innerHTML = `<div class="legal-sheet"><header class="legal-heading"><span class="legal-emblem" aria-hidden="true">✓</span><p>WELCOME TO CLIPBRIDGE</p><h2 id="legalTitle">시작하기 전에</h2><p>기기를 연결하기 위한 약속을 확인해 주세요.</p></header><div id="legalAgreement"><p class="legal-summary">이메일과 계정·기기 정보를 로그인과 연결에 사용합니다. 텍스트는 실시간으로 전달되며, 전송한 파일은 최대 24시간 다운로드할 수 있습니다.</p><label class="legal-check"><input id="legalAll" type="checkbox"><strong>필수 항목 모두 동의</strong></label><div class="legal-check-row"><label class="legal-check"><input id="legalTerms" type="checkbox"><span>서비스 이용약관 동의 <small>필수</small></span></label><button type="button" data-legal="terms" aria-label="서비스 이용약관 전문 보기">보기 <span aria-hidden="true">↗</span></button></div><div class="legal-check-row"><label class="legal-check"><input id="legalPrivacy" type="checkbox"><span>개인정보 수집·이용 동의 <small>필수</small></span></label><button type="button" data-legal="privacy" aria-label="개인정보처리방침 전문 보기">보기 <span aria-hidden="true">↗</span></button></div><p class="legal-footnote">만 14세 이상만 이용할 수 있습니다. 동의 내역은 계정에 보관되며, 문의·철회는 snari7913@gmail.com으로 요청할 수 있어요.</p></div><article id="legalDocument" class="legal-document hidden" tabindex="0"></article><footer class="legal-actions"><button id="legalCancel" type="button">나중에</button><button id="legalContinue" type="button" disabled>동의하고 계속하기</button><button id="legalBack" class="hidden" type="button">돌아가기</button></footer></div>`;
+  root.body.append(dialog);
+  const $ = id => dialog.querySelector('#' + id);
+  let finish;
+  let prompting;
+  let acceptedUser;
+  let inFlight;
+  let documentOnly = false;
+  function updateChecks() {
+    const all = $('legalTerms').checked && $('legalPrivacy').checked;
+    $('legalAll').checked = all;
+    $('legalAll').indeterminate = !all && ($('legalTerms').checked || $('legalPrivacy').checked);
+    $('legalContinue').disabled = !all;
+  }
+  $('legalAll').addEventListener('change', () => {
+    $('legalTerms').checked = $('legalPrivacy').checked = $('legalAll').checked;
+    updateChecks();
+  });
+  for (const id of ['legalTerms', 'legalPrivacy']) $(id).addEventListener('change', updateChecks);
+  function agreementView() {
+    $('legalTitle').textContent = '시작하기 전에';
+    $('legalAgreement').classList.remove('hidden');
+    $('legalDocument').classList.add('hidden');
+    $('legalBack').classList.add('hidden');
+    $('legalContinue').classList.remove('hidden');
+    $('legalCancel').classList.remove('hidden');
+  }
+  function showDocument(name) {
+    $('legalTitle').textContent = name === 'terms' ? '서비스 이용약관' : '개인정보처리방침';
+    $('legalDocument').innerHTML = LEGAL_DOCUMENTS[name];
+    $('legalAgreement').classList.add('hidden');
+    $('legalDocument').classList.remove('hidden');
+    $('legalContinue').classList.add('hidden');
+    $('legalCancel').classList.add('hidden');
+    $('legalBack').classList.remove('hidden');
+    $('legalBack').textContent = documentOnly ? '닫기' : '동의 화면으로';
+    $('legalDocument').scrollTop = 0;
+    $('legalDocument').focus();
+  }
+  root.addEventListener('click', event => {
+    const button = event.target.closest('[data-legal]');
+    if (!button) return;
+    const name = button.dataset.legal;
+    if (!LEGAL_DOCUMENTS[name]) return;
+    if (!dialog.open) { documentOnly = true; dialog.showModal(); }
+    showDocument(name);
+  });
+  $('legalBack').addEventListener('click', () => {
+    if (documentOnly) dialog.close();
+    else { agreementView(); $('legalContinue').focus(); }
+  });
+  $('legalCancel').addEventListener('click', () => dialog.close());
+  $('legalContinue').addEventListener('click', () => {
+    if (!$('legalTerms').checked || !$('legalPrivacy').checked) return;
+    storage.setItem(PENDING, LEGAL_VERSION);
+    finish?.(true);
+    finish = null;
+    dialog.close();
+  });
+  dialog.addEventListener('close', () => { finish?.(false); finish = null; });
+  async function request() {
+    if (storage.getItem(PENDING) === LEGAL_VERSION) return true;
+    if (prompting) return prompting;
+    documentOnly = false;
+    agreementView();
+    $('legalTerms').checked = $('legalPrivacy').checked = false;
+    updateChecks();
+    prompting = new Promise(resolve => { finish = resolve; });
+    if (!dialog.open) dialog.showModal();
+    try { return await prompting; } finally { prompting = null; }
+  }
+  async function rpc(name, args) {
+    const { data, error } = await client.rpc(name, args).abortSignal(AbortSignal.timeout(12_000));
+    if (error) throw new Error('약관 동의 내역을 확인하지 못했어요. 연결을 확인하고 다시 시도해 주세요.');
+    return data;
+  }
+  return {
+    request,
+    async ensure(session) {
+      if (acceptedUser === session.user.id) return true;
+      if (inFlight) return inFlight;
+      inFlight = (async () => {
+        const existing = await rpc('has_legal_consent');
+        if (!existing) {
+          if (!await request()) return false;
+          await rpc('accept_legal_consent', { p_version: LEGAL_VERSION });
+        }
+        acceptedUser = session.user.id;
+        storage.removeItem(PENDING);
+        return true;
+      })();
+      try { return await inFlight; } finally { inFlight = null; }
+    },
+    reset() { acceptedUser = null; storage.removeItem(PENDING); },
+  };
+}

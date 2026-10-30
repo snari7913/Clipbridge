@@ -177,3 +177,7 @@ h1 span { display: block; white-space: nowrap; }
   .pro-final { align-items: flex-start; flex-direction: column; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .route b::after { animation: none; } }
+/* Legal documents share the frosted onboarding treatment. */
+body:has(.legal) { background: radial-gradient(ellipse at 12% 20%, #d0ede5, transparent 55%), radial-gradient(ellipse at 90% 55%, #dce5f4, transparent 50%), #edf3ef; }
+.legal { padding: 36px; border: 1px solid #ffffffc9; border-radius: 30px; background: #ffffffa8; backdrop-filter: blur(30px) saturate(145%); -webkit-backdrop-filter: blur(30px) saturate(145%); box-shadow: 0 20px 70px #264a3e12, inset 0 1px 0 #fff; }
+@media (max-width: 600px) { .legal { padding: 24px; border-radius: 24px; } }

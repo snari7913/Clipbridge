@@ -1,3 +1,4 @@
+import { setupLegalConsent } from './legal-consent.js';
 import { createClient } from '../node_modules/@supabase/supabase-js/dist/module/index.js';
 import { setupEmailLogin } from './email-login.js';
 import { setupFriendConnection } from './friend-connection.js';
@@ -10,6 +11,7 @@ const state = { session: null, channel: null, deviceId: null, latest: null, late
 let channelGeneration = 0;
 let friendUI;
 let accountMenu;
+let legalConsent;
 let reconnectTimer;
 
 async function acknowledge(payload, copied) {
@@ -159,6 +161,10 @@ async function openChannel(session) {
 }
 
 async function showSignedIn(session) {
+  if (!await legalConsent.ensure(session)) {
+    await supabase.auth.signOut();
+    return;
+  }
   state.session = session;
   $('#loginView').classList.add('hidden');
   $('#receiverView').classList.remove('hidden');
@@ -170,6 +176,7 @@ async function showSignedIn(session) {
 }
 
 $('#loginButton').addEventListener('click', async () => {
+  if (!await legalConsent.request()) return;
   $('#loginButton').disabled = true;
   $('#loginMessage').textContent = 'Google 로그인으로 이동하는 중…';
   const { error } = await supabase.auth.signInWithOAuth({
@@ -218,6 +225,7 @@ $('#logoutButton').addEventListener('click', async () => {
 
 async function initialize() {
   state.deviceId = getDeviceId();
+  legalConsent = setupLegalConsent({ client: supabase });
   accountMenu = setupAccountMenu({ client: supabase });
   friendUI = setupFriendConnection({
     client: supabase, deviceId: state.deviceId,
@@ -232,7 +240,7 @@ async function initialize() {
       if (state.session) await openChannel(state.session);
     },
   });
-  setupEmailLogin({ client: supabase, onSession: showSignedIn, showMessage: (text, isError = false) => {
+  setupEmailLogin({ beforeLogin: () => legalConsent.request(), client: supabase, onSession: showSignedIn, showMessage: (text, isError = false) => {
     $('#loginMessage').textContent = text;
     $('#loginMessage').classList.toggle('is-error', isError);
   } });
@@ -242,6 +250,7 @@ async function initialize() {
       setTimeout(() => supabase.realtime.setAuth(session.access_token).catch(() => {}), 0);
     }
     if (event === 'SIGNED_OUT') {
+      legalConsent.reset();
       accountMenu.stop();
       friendUI.stop();
       state.friend = null;

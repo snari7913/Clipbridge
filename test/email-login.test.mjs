@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setupEmailLogin, authErrorMessage } from '../site/email-login.js';
 
-function fixture(auth, onSession = async () => {}) {
+function fixture(auth, onSession = async () => {}, beforeLogin) {
   const elements = new Map();
   const root = { querySelector(selector) {
     if (!elements.has(selector)) {
@@ -17,7 +17,7 @@ function fixture(auth, onSession = async () => {}) {
     return elements.get(selector);
   } };
   const messages = [];
-  const reset = setupEmailLogin({ client: { auth }, onSession, root, showMessage: (...args) => messages.push(args) });
+  const reset = setupEmailLogin({ client: { auth }, onSession, beforeLogin, root, showMessage: (...args) => messages.push(args) });
   return { get: root.querySelector, reset, messages, submit: () => root.querySelector('#emailLoginForm').handlers.submit({ preventDefault() {} }) };
 }
 
@@ -69,4 +69,15 @@ test('invalid code never calls verification and can be corrected', async (t) => 
 test('expired codes and rate limits give actionable messages', () => {
   assert.match(authErrorMessage({ code: 'otp_expired' }), /새 코드/);
   assert.match(authErrorMessage({ status: 429 }), /잠시 후/);
+});
+
+
+test('declining the required agreement never requests an OTP or creates an account', async () => {
+  let sent = false;
+  const ui = fixture({ signInWithOtp: async () => { sent = true; } }, undefined, async () => false);
+  ui.get('#loginEmail').value = 'person@example.com';
+  await ui.submit();
+  assert.equal(sent, false);
+  assert.equal(ui.get('#emailLoginButton').disabled, false);
+  assert.equal(ui.get('#loginEmail').readOnly, false);
 });

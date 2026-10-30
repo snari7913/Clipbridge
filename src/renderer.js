@@ -1,3 +1,4 @@
+import { setupLegalConsent } from '../site/legal-consent.js';
 import { createClient } from '../node_modules/@supabase/supabase-js/dist/module/index.js';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
@@ -50,6 +51,7 @@ const state = { supabase: null, session: null, channel: null, device: null, enab
 let channelGeneration = 0;
 let friendUI;
 let accountMenu;
+let legalConsent;
 const authCallbacks = new Set();
 const applyingIds = new Set();
 let recovering = false;
@@ -385,6 +387,10 @@ async function openAccountChannel(session) {
 }
 
 async function showSignedIn(session) {
+  if (!await legalConsent.ensure(session)) {
+    await state.supabase.auth.signOut();
+    return;
+  }
   state.session = session;
   await invoke('set_access_token', { token: session.access_token });
   $('#setupView').classList.add('hidden');
@@ -420,6 +426,7 @@ async function handleAuthCallback(callbackUrl) {
 let googleLoginPending = false;
 $('#googleLoginButton').addEventListener('click', async () => {
   if (!state.supabase || googleLoginPending) return;
+  if (!await legalConsent.request()) return;
   googleLoginPending = true;
   $('#googleLoginButton').disabled = true;
   try {
@@ -576,6 +583,7 @@ async function initialize() {
   state.supabase = createClient(config.supabaseUrl, config.supabasePublishableKey, {
     auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
   });
+  legalConsent = setupLegalConsent({ client: state.supabase });
   accountMenu = setupAccountMenu({ client: state.supabase });
   friendUI = setupFriendConnection({
     client: state.supabase, deviceId: state.device.id,
@@ -591,10 +599,11 @@ async function initialize() {
       if (state.session) await openAccountChannel(state.session);
     },
   });
-  setupEmailLogin({ client: state.supabase, onSession: showSignedIn, showMessage });
+  setupEmailLogin({ beforeLogin: () => legalConsent.request(), client: state.supabase, onSession: showSignedIn, showMessage });
   clipBridge.onAuthCallback(handleAuthCallback).catch((error) => showMessage(`로그인 연결을 준비하지 못했습니다: ${error.message}`, true));
   state.supabase.auth.onAuthStateChange((event, session) => {
     if (event === 'SIGNED_OUT') {
+      legalConsent.reset();
       accountMenu.stop();
       friendUI.stop();
       state.friend = null;
@@ -613,7 +622,7 @@ async function initialize() {
       $('#googleLoginButton').disabled = false;
       return;
     }
-    if (!session || !['SIGNED_IN', 'TOKEN_REFRESHED'].includes(event)) return;
+    if (!session || !state.session || !['SIGNED_IN', 'TOKEN_REFRESHED'].includes(event)) return;
     state.session = session;
     invoke('set_access_token', { token: session.access_token }).catch(() => {});
     setTimeout(() => state.supabase.realtime.setAuth(session.access_token).then(() => {

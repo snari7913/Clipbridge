@@ -40,6 +40,7 @@ export function setupAccountMenu({ client, root = document, storage = sessionSto
       if (current === generation) render(access);
     } catch { if (current === generation) $('accountMenuMessage').textContent = '계정 상태를 확인하지 못했어요. 다시 열어주세요.'; }
   }
+  $('closeAccountMenu')?.addEventListener('click', () => { $('accountMenu').open = false; $('accountMenu').querySelector?.('summary')?.focus(); });
   $('accountMenu').addEventListener('toggle', () => { if ($('accountMenu').open) refresh(); });
   root.addEventListener('keydown', event => { if (event.key === 'Escape') $('accountMenu').open = false; });
   root.addEventListener('click', event => { if (!$('accountMenu').contains(event.target)) $('accountMenu').open = false; });

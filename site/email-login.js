@@ -9,7 +9,7 @@ export function authErrorMessage(error) {
 
 // Both clients use the same code flow so a desktop login never depends on
 // the mail app opening the correct browser or handling a custom URL scheme.
-export function setupEmailLogin({ client, onSession, showMessage, root = document }) {
+export function setupEmailLogin({ client, onSession, showMessage, beforeLogin = async () => true, root = document }) {
   const form = root.querySelector('#emailLoginForm');
   const email = root.querySelector('#loginEmail');
   const code = root.querySelector('#loginCode');
@@ -39,6 +39,7 @@ export function setupEmailLogin({ client, onSession, showMessage, root = documen
   }
 
   async function sendCode() {
+    if (!await beforeLogin()) return;
     const address = email.value.trim();
     const { error } = await client.auth.signInWithOtp({ email: address, options: { shouldCreateUser: true } });
     if (error) throw error;

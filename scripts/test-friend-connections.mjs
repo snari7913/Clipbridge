@@ -28,6 +28,7 @@ try {
   started = true;
   run('psql', ['-h', temporary, '-d', 'postgres', '-v', 'ON_ERROR_STOP=1', '-f', resolve(root, 'test/friend-connections.sql')]);
   run('psql', ['-h', temporary, '-d', 'postgres', '-v', 'ON_ERROR_STOP=1', '-f', resolve(root, 'test/beta-testers.sql')]);
+  run('psql', ['-h', temporary, '-d', 'postgres', '-v', 'ON_ERROR_STOP=1', '-f', resolve(root, 'test/legal-consent.sql')]);
   const connection = ['-h', temporary, '-d', 'postgres', '-v', 'ON_ERROR_STOP=1', '-Atq'];
   const code = run('psql', [...connection, '-c', `
     set request.jwt.claim.sub = '00000000-0000-4000-8000-000000000001';

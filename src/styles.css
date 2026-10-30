@@ -159,3 +159,62 @@ input:focus { border-color: #168f83; box-shadow: 0 0 0 3px rgba(35,181,165,.16);
 .pro-card h3 { margin: 6px 0; }
 .pro-card p, .pro-card a { font-size: 13px; }
 #proStatus { display: block; color: #167f75; font-size: 12px; line-height: 1.5; margin-bottom: 5px; }
+/* Rounded line icons and a left-hand account drawer. */
+.friend-panel { border-radius: 16px; overflow: hidden; }
+.friend-panel > summary { min-height: 56px; }
+.friend-panel > summary::after { content: ''; flex: 0 0 8px; width: 8px; height: 8px; border-right: 1.7px solid #287b73; border-bottom: 1.7px solid #287b73; transform: rotate(45deg) translateY(-2px); transition: transform .24s ease; margin: 0 3px 0 6px; }
+.friend-panel[open] > summary::after { transform: rotate(225deg) translate(-2px, -1px); }
+.account-menu { position: static; order: -1; }
+.account-menu > summary { display: grid; place-items: center; width: 46px; height: 46px; padding: 12px; border: 1px solid #d1dcd7; border-radius: 15px; background: rgba(255,255,255,.8); transition: background .2s, box-shadow .2s; }
+.account-menu > summary:hover { background: #fff; box-shadow: 0 4px 14px #183c3310; }
+.menu-glyph { display: flex; flex-direction: column; justify-content: center; gap: 5px; width: 20px; height: 22px; }
+.menu-glyph i { display: block; height: 1.8px; width: 20px; border-radius: 3px; background: #24463f; transition: transform .24s, opacity .2s; }
+.menu-glyph i:nth-child(2) { width: 15px; }
+.account-menu[open] .menu-glyph i:first-child { transform: translateY(6.8px) rotate(45deg); }
+.account-menu[open] .menu-glyph i:nth-child(2) { opacity: 0; }
+.account-menu[open] .menu-glyph i:last-child { transform: translateY(-6.8px) rotate(-45deg); }
+.account-dropdown { position: fixed; left: 16px; right: auto; top: 94px; bottom: 18px; z-index: 60; width: min(240px, calc(100vw - 32px)); padding: 22px 18px; border-radius: 24px; border: 1px solid rgba(255,255,255,.85); background: rgba(244,249,246,.95); box-shadow: 0 18px 70px #153b3529, inset 0 1px 0 #fff; overflow-y: auto; backdrop-filter: blur(26px) saturate(150%); -webkit-backdrop-filter: blur(26px) saturate(150%); transform-origin: top left; }
+.account-menu[open] .account-dropdown { animation: drawer-reveal .25s cubic-bezier(.2,.75,.25,1); }
+.drawer-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 28px; font-size: 12px; color: #647a72; }
+.drawer-heading button { width: 30px; height: 30px; border: 0; border-radius: 50%; background: #e2ebe6; color: #29483e; font-size: 22px; }
+.account-dropdown .friend-button { width: 100%; border-radius: 12px; }
+.drawer-links { display: grid; gap: 4px; margin-top: 28px; padding-top: 18px; border-top: 1px solid #d8e2dc; }
+.drawer-links button { text-align: left; padding: 12px 0; border: 0; background: transparent; color: #4f665e; font: inherit; font-size: 12px; }
+.account-menu summary:focus-visible, .drawer-links button:focus-visible { outline: 3px solid #23b5a5; outline-offset: 3px; }
+@keyframes drawer-reveal { from { opacity: 0; transform: translateX(-12px) scaleX(.86); } to { opacity: 1; transform: none; } }
+/* Frosted onboarding sheet, with a solid fallback for older webviews. */
+.legal-dialog { width: min(500px, calc(100vw - 32px)); max-height: min(780px, calc(100dvh - 48px)); margin: auto; padding: 0; color: #1c3830; border: 1px solid rgba(255,255,255,.9); border-radius: 32px; background: #f1f6f3; box-shadow: 0 30px 100px #183d3540, inset 0 1px 1px #fff; overflow: auto; }
+.legal-dialog[open] { animation: glass-arrive .3s cubic-bezier(.2,.75,.25,1); }
+.legal-dialog::backdrop { background: rgba(31,56,50,.25); backdrop-filter: blur(9px); -webkit-backdrop-filter: blur(9px); }
+.legal-sheet { padding: 30px; background: radial-gradient(ellipse at top left, #ffffffa8, transparent 65%); }
+.legal-heading { text-align: center; }
+.legal-emblem { display: grid; place-items: center; width: 52px; height: 52px; margin: 0 auto 20px; border-radius: 18px; border: 1px solid #ffffffd9; background: linear-gradient(145deg, #ffffffe6, #b7e2dca1); box-shadow: 0 8px 24px #257d6e18, inset 0 1px 0 #fff; color: #248775; font-size: 26px; }
+.legal-heading > p:first-of-type { font-size: 10px; letter-spacing: .16em; color: #55776b; }
+.legal-heading h2 { margin: 10px 0; font-size: 27px; letter-spacing: -.04em; }
+.legal-heading p { font-size: 13px; line-height: 1.6; color: #5a7168; }
+.legal-summary { margin: 24px 0 20px; font-size: 13px; line-height: 1.75; color: #536c61; }
+.legal-check { display: flex; align-items: center; gap: 10px; padding: 16px 0; font-size: 13px; cursor: pointer; }
+.legal-check input { flex: 0 0 auto; width: 20px; height: 20px; margin: 0; accent-color: #198776; }
+.legal-check > strong { font-size: 14px; }
+.legal-check small { margin-left: 5px; font-size: 10px; color: #397b68; }
+.legal-check-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-top: 1px solid #cadbd280; }
+.legal-check-row > button { flex: 0 0 auto; padding: 10px 0 10px 8px; border: 0; background: transparent; color: #397b68; font: inherit; font-size: 11px; cursor: pointer; }
+.legal-footnote { font-size: 11px; line-height: 1.7; color: #62796e; }
+.legal-actions { display: flex; gap: 10px; margin-top: 24px; }
+.legal-actions button { flex: 1; min-height: 46px; padding: 12px; border: 1px solid #ffffffad; border-radius: 15px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; color: #375d50; background: #ffffff80; }
+.legal-actions #legalContinue, .legal-actions #legalBack { color: #fff; background: #237d6b; box-shadow: 0 6px 18px #18614e24, inset 0 1px 0 #ffffff30; }
+.legal-actions #legalContinue:disabled { background: #d5e1db; color: #61786b; box-shadow: none; cursor: default; }
+.legal-document { max-height: min(340px, 40dvh); margin-top: 22px; padding: 0 10px; overflow-y: auto; font-size: 13px; line-height: 1.8; color: #38564a; }
+.legal-document h2 { margin-top: 22px; font-size: 15px; }
+.legal-document a { color: #146858; overflow-wrap: anywhere; }
+.legal-document ul { padding-left: 20px; }
+.legal-dialog :focus-visible { outline: 3px solid #23a38d; outline-offset: 3px; }
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .legal-dialog { background: rgba(240,248,243,.78); backdrop-filter: blur(40px) saturate(160%); -webkit-backdrop-filter: blur(40px) saturate(160%); } }
+@keyframes glass-arrive { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .account-menu[open] .account-dropdown, .legal-dialog[open] { animation: none; } .menu-glyph i, .friend-panel > summary::after { transition: none; } }
+@media (prefers-reduced-transparency: reduce) { .legal-dialog, .account-dropdown { background: #f1f6f3; backdrop-filter: none; -webkit-backdrop-filter: none; } }
+@media (max-width: 400px) { .legal-sheet { padding: 24px 20px; } .legal-check { font-size: 12px; } .legal-check small { margin-left: 2px; } }
+.brandbar { gap: 16px; }
+.brandbar .account-menu { margin-left: -32px; }
+.legal-check { margin: 0; font-weight: 400; }
+.legal-check input { padding: 0; }

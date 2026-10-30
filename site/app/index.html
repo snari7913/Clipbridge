@@ -17,17 +17,18 @@
   <body>
     <main class="mobile-shell">
       <header class="mobile-header">
-        <a href="../" class="mobile-brand"><img src="../assets/icon.png" alt="" /><span>Clipbridge</span></a>
-        <span id="connectionPill" class="connection-pill">로그인 필요</span>
         <details id="accountMenu" class="account-menu hidden">
-          <summary aria-label="계정 메뉴">☰</summary>
-          <div class="account-dropdown">
+          <summary aria-label="계정 메뉴" aria-controls="accountDrawer"><span class="menu-glyph" aria-hidden="true"><i></i><i></i><i></i></span></summary>
+          <div id="accountDrawer" class="account-dropdown" role="region" aria-label="내 계정 메뉴"><div class="drawer-heading"><span>내 계정</span><button id="closeAccountMenu" type="button" aria-label="메뉴 닫기">×</button></div>
             <strong id="menuAccountEmail">내 계정</strong><span id="accountRole">계정 확인 중</span>
             <button id="issueTesterLink" class="friend-button hidden" type="button">테스터 링크 발급</button>
             <div id="testerInviteResult" class="hidden"><label for="testerInviteUrl">테스터 초대 링크</label><input id="testerInviteUrl" readonly /><button id="copyTesterLink" class="friend-button secondary" type="button">링크 복사</button></div>
-            <p id="accountMenuMessage" role="status" aria-live="polite"></p>
+            <nav class="drawer-links"><button type="button" data-legal="terms">서비스 이용약관</button><button type="button" data-legal="privacy">개인정보처리방침</button></nav><p id="accountMenuMessage" role="status" aria-live="polite"></p>
           </div>
         </details>
+        <a href="../" class="mobile-brand"><img src="../assets/icon.png" alt="" /><span>Clipbridge</span></a>
+        <span id="connectionPill" class="connection-pill">로그인 필요</span>
+
       </header>
       <aside id="testerNotice" class="tester-notice hidden" role="status" aria-live="polite"></aside>
 
@@ -52,7 +53,7 @@
             <button id="resendCodeButton" type="button">코드 다시 보내기</button>
           </div>
         </form>
-        <p class="privacy-note">처음이라면 계정이 자동으로 만들어져요.</p>
+        <p class="privacy-note">처음이라면 약관 동의 후 계정이 만들어져요.</p>
         <p id="loginMessage" class="message" aria-live="polite"></p>
       </section>
 
