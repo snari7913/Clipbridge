@@ -1,15 +1,15 @@
 {
-  "version": "0.5.0",
-  "notes": "다른 계정의 기기 연결을 맨 아래 접기 메뉴로 정리했습니다. 계정 메뉴와 개발자 전용 테스터 링크 발급, 링크를 통한 Pro 등록을 지원합니다.",
-  "pub_date": "2026-10-29T12:24:00.393730+00:00",
+  "version": "0.5.1",
+  "notes": "왼쪽 햄버거 사이드 메뉴와 부드러운 연결 화살표를 적용했습니다.\n반투명 유리 스타일의 약관·개인정보 동의 화면을 추가하고, 동의 내역을 계정에 저장합니다.",
+  "pub_date": "2026-10-30T14:52:46.147905+00:00",
   "platforms": {
     "windows-x86_64": {
-      "url": "https://clipbridge.duckdns.org/updates/0.5.0/Clipbridge_0.5.0_x64-setup.exe",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSY05GaTdzY0ZmcjNnenlaM3ZTVzlsOGN2d25jdHZPdmJVaFppc3BTWEl5M1VOc1doUjVYOUFpbDFjbXNxVTB3L2JvZ0N5aE1wa0ZhRG9nT0NBTE80WkRxQ0JBalVxYndjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzkzMjc2NjEzCWZpbGU6Q2xpcGJyaWRnZV8wLjUuMF94NjQtc2V0dXAuZXhlCXZlcnNpb246MC41LjAKM081eVZxOElreW5Xc0JoZStwWGRUdUVQc2ptdjRrMXIwNTdDNGYvY3V0WjBNY3plTzlONU9reDZ6bEhzR1loUzA0UmZyemF5RVB1Zjd4N1IzTk82QkE9PQo="
+      "url": "https://clipbridge.duckdns.org/updates/0.5.1/Clipbridge_0.5.1_x64-setup.exe",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSY05GaTdzY0ZmcjF4MktocU40NTZ0UzViK21kaWY4Y0t0c2dsOS9BbzZncWZ0QWg5VStzNy82TjlTNWxZWWc1WlJlZWgwV3FFMUVsblF5NGpTZ3RpUkpBQmg5Q2NseGcwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzkzMzcxOTQxCWZpbGU6Q2xpcGJyaWRnZV8wLjUuMV94NjQtc2V0dXAuZXhlCXZlcnNpb246MC41LjEKY01pUER6dmVXWUVnd3RER2p5Z0tBRUt5TWFtMm4xVTNQUk9DMEg3S1Jtb0FFWFlEYzEzaEo0cklDdHhZbzJLdnczZVBkQTNPdGdhVkZhemx3VnRpQWc9PQo="
     },
     "darwin-aarch64": {
-      "url": "https://clipbridge.duckdns.org/updates/0.5.0/Clipbridge-0.5.0-darwin-aarch64.app.tar.gz",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSY05GaTdzY0ZmcnpuVEd3L2QxQk9DVXN0TCtXMWY5V0JNVi9DYS8xM0tlRWRDREpqNnYwTDRtOEJOOUViVUhpRUw1bmhkU0NmV3lhNmdCZXlidFpISXZOcVQ0T2ZEbUFnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzkzMjc2MzE1CWZpbGU6Q2xpcGJyaWRnZS5hcHAudGFyLmd6CXZlcnNpb246MC41LjAKSkVzM0FzSlNKU2p2UnFZaHFEaStxcWYrdlNKMGp6Tkg0RjZUS1N6S0lvVys5R0Z0TFc4aEJXTE13MDNmUG03ckMwT0RGdnhXN2VUKzRWYmQ2R1Z2QUE9PQo="
+      "url": "https://clipbridge.duckdns.org/updates/0.5.1/Clipbridge-0.5.1-darwin-aarch64.app.tar.gz",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSY05GaTdzY0Zmcnpqc0FuU2FmQlZBancxZVgzZEpnOWtUcU1JR3lqY2NGMXB0Y2Z1Nm9nMmdBbUFGcFVUa0RRcDN5K3BVQzU5dzRWYVFLdGlxcGRCSi8xcnFXWHc2WGc4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzkzMzcxNzE2CWZpbGU6Q2xpcGJyaWRnZS5hcHAudGFyLmd6CXZlcnNpb246MC41LjEKZUZYYTdlWUwxQThlZWNoSHhZcVU3d01mNzltWFFTdzBKdnU5eEk0bDlOczgvZVJUeVZtd2IrU0U2aWhuclJFekJIREZhcDY0TmR1N0FCcWEwOFlIQ0E9PQo="
     }
   }
 }
