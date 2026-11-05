@@ -15,10 +15,12 @@ use std::{
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_opener::OpenerExt;
 mod reliability;
+mod auth_browser;
 #[cfg(windows)]
 mod windows_support;
 
 struct AppState {
+    auth_browser: Mutex<Option<auth_browser::AuthBrowser>>,
     sync_enabled: Arc<AtomicBool>,
     remote_text: Arc<Mutex<Option<String>>>,
     log_path: PathBuf,
@@ -242,6 +244,18 @@ async fn open_auth_browser(app: AppHandle, url: String) -> Result<(), String> {
         return Err("허용되지 않은 로그인 주소입니다.".into());
     }
 
+    {
+        let state = app.state::<AppState>();
+        let mut browser = state.auth_browser.lock().unwrap_or_else(|error| error.into_inner());
+        if let Some(previous) = browser.as_mut() {
+            if previous.running() {
+                previous.close();
+                return Err("이전 로그인 창을 닫고 있습니다. 잠시 후 다시 시도하세요.".into());
+            }
+        }
+        *browser = auth_browser::open(&url, &app.path().app_data_dir().map_err(|error| error.to_string())?)?;
+        if browser.is_some() { return Ok(()); }
+    }
     #[cfg(windows)]
     {
         if windows_support::open_https(&url).is_ok() { return Ok(()); }
@@ -249,6 +263,15 @@ async fn open_auth_browser(app: AppHandle, url: String) -> Result<(), String> {
     app.opener()
         .open_url(url, None::<&str>)
         .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+fn close_auth_browser(app: AppHandle) {
+    if let Some(browser) = app.state::<AppState>().auth_browser.lock()
+        .unwrap_or_else(|error| error.into_inner()).as_mut() {
+        browser.close();
+    }
+    show_main_window(&app);
 }
 
 async fn file_api(app: &AppHandle, client: &reqwest::Client, _token: &str, body: Value) -> Result<reqwest::Response, String> {
@@ -506,6 +529,7 @@ pub fn run() {
                 }
             }
             app.manage(AppState {
+                auth_browser: Mutex::new(None),
                 sync_enabled: enabled_for_setup.clone(),
                 remote_text: remote_for_setup.clone(),
                 log_path: data_dir.join("clipbridge.log"),
@@ -544,12 +568,19 @@ pub fn run() {
             apply_remote_text,
             log_event,
             open_auth_browser,
+            close_auth_browser,
             choose_and_upload_file,
             download_transfer
         ])
         .build(tauri::generate_context!())
         .expect("failed to run Clipbridge")
         .run(|app, event| {
+            if matches!(&event, tauri::RunEvent::Exit) {
+                if let Some(browser) = app.state::<AppState>().auth_browser.lock()
+                    .unwrap_or_else(|error| error.into_inner()).as_mut() {
+                    browser.close();
+                }
+            }
             #[cfg(target_os = "macos")]
             if let tauri::RunEvent::Reopen { .. } = event {
                 if let Some(window) = app.get_webview_window("main") {

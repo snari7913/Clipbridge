@@ -71,7 +71,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid rgba(35,181,165,.4); 
 .friend-button:disabled { opacity: .5; cursor: not-allowed; }
 .friend-button:focus-visible { outline: 3px solid #23b5a5; outline-offset: 3px; }
 .friend-code-display { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin: 16px 0; }
-.friend-code-display output { font-family: monospace; font-size: 22px; letter-spacing: .05em; user-select: all; overflow-wrap: anywhere; }
+.friend-code-display output { font-family: inherit; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: .07em; user-select: all; overflow-wrap: anywhere; }
 .friend-code-display small { flex-basis: 100%; color: #667478; }
 .friend-join-form label { display: block; margin: 18px 0 7px; font-size: 13px; }
 .friend-join-form > div { display: flex; gap: 8px; }

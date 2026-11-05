@@ -3,7 +3,6 @@ import { createClient } from '../node_modules/@supabase/supabase-js/dist/module/
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrent, onOpenUrl } from '@tauri-apps/plugin-deep-link';
-import { openUrl } from '@tauri-apps/plugin-opener';
 import { check } from '@tauri-apps/plugin-updater';
 import { relaunch } from '@tauri-apps/plugin-process';
 import { setupEmailLogin } from '../site/email-login.js';
@@ -23,14 +22,7 @@ const clipBridge = {
     try {
       await invoke('open_auth_browser', { url });
       return { ok: true };
-    } catch (nativeError) {
-      try {
-        await openUrl(url);
-        return { ok: true };
-      } catch (pluginError) {
-        return { ok: false, error: String(nativeError || pluginError) };
-      }
-    }
+    } catch (error) { return { ok: false, error: String(error) }; }
   },
   onAuthCallback: async (callback) => {
     await onOpenUrl((urls) => urls.forEach(callback));
@@ -416,6 +408,7 @@ async function handleAuthCallback(callbackUrl) {
     if (!code) throw new Error('로그인 코드가 없습니다.');
     const { data, error } = await state.supabase.auth.exchangeCodeForSession(code);
     if (error) throw error;
+    await invoke('close_auth_browser').catch(() => {});
     await showSignedIn(data.session);
   } catch (error) {
     showMessage(`로그인을 완료하지 못했습니다: ${error.message}`, true);

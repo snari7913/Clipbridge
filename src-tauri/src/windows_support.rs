@@ -77,3 +77,25 @@ mod tests {
         assert_eq!(received.unwrap(), text);
     }
 }
+
+#[link(name = "user32")]
+unsafe extern "system" {
+    fn EnumWindows(callback: unsafe extern "system" fn(*mut c_void, isize) -> i32, parameter: isize) -> i32;
+    fn GetWindowThreadProcessId(window: *mut c_void, process: *mut u32) -> u32;
+    fn PostMessageW(window: *mut c_void, message: u32, wparam: usize, lparam: isize) -> i32;
+}
+
+pub(crate) fn close_browser_window(process_id: u32) {
+    unsafe extern "system" fn close_owned_window(window: *mut c_void, expected: isize) -> i32 {
+        let mut actual = 0u32;
+        // SAFETY: valid HWND supplied by EnumWindows; actual is a writable u32.
+        unsafe { GetWindowThreadProcessId(window, &mut actual); }
+        if actual == expected as u32 {
+            // WM_CLOSE asks only this owned browser process to close gracefully.
+            unsafe { PostMessageW(window, 0x0010, 0, 0); }
+        }
+        1
+    }
+    // SAFETY: callback does not retain HWNDs or pointers; parameter is a PID.
+    unsafe { EnumWindows(close_owned_window, process_id as isize); }
+}
