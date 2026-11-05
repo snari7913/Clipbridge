@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { setupAccountMenu, testerInviteUrl } from '../site/account-menu.js';
 
 function fixture({ developer = false, token = null } = {}) {
+  let proActive = Boolean(token);
+  let accessFailed = false;
   const elements = new Map();
   const root = { addEventListener() {}, querySelector(id) {
     if (!elements.has(id)) {
@@ -19,10 +21,11 @@ function fixture({ developer = false, token = null } = {}) {
   const storage = { getItem: name => stored.get(name), setItem: (name, value) => stored.set(name, value), removeItem: name => stored.delete(name) };
   const page = { location: { hash: token ? '#tester=' + token : '', pathname: '/app/', search: '' }, history: { replaceState() {} } };
   const client = { rpc(name, args) { calls.push({ name, args }); return { async abortSignal() {
-    return { data: name === 'create_tester_invite' ? { token: 'b'.repeat(64) } : { developer, pro: name === 'redeem_tester_invite' || Boolean(token) }, error: null };
+    if (accessFailed && name === 'get_account_access') return {error: new Error('offline')};
+    return { data: name === 'create_tester_invite' ? { token: 'b'.repeat(64) } : { developer, pro: name === 'redeem_tester_invite' || proActive }, error: null };
   } }; } };
   const menu = setupAccountMenu({ client, root, storage, page });
-  return { menu, calls, stored, get: id => root.querySelector('#' + id) };
+  return { menu, calls, stored, setPro: value => { proActive = value; }, failAccess: () => { accessFailed = true; }, get: id => root.querySelector('#' + id) };
 }
 
 test('only the server-confirmed developer sees invitation issuance', async () => {
@@ -49,4 +52,34 @@ test('a link survives login and completes Pro enrollment for the signed-in accou
   assert.equal(ui.calls[0].args.p_token, token);
   assert.equal(ui.get('testerNotice').textContent, 'Pro 등록 완료');
   assert.equal(ui.stored.size, 0);
+});
+
+test('free accounts never see the send action and cannot pass the preflight', async () => {
+  const ui = fixture();
+  await ui.menu.start({ user: { email: 'free@example.com' } });
+  assert.equal(ui.get('sendFileButton').classList.contains('hidden'), true);
+  assert.match(ui.get('proTitle').textContent, /Pro 전용/);
+  assert.equal(await ui.menu.canSendFiles(), false);
+});
+
+test('confirmed Pro can send but logout immediately hides the action', async () => {
+  const ui = fixture({ token: 'a'.repeat(64) });
+  await ui.menu.start({ user: { email: 'tester@example.com' } });
+  assert.equal(ui.get('sendFileButton').classList.contains('hidden'), false);
+  assert.equal(await ui.menu.canSendFiles(), true);
+  ui.menu.stop();
+  assert.equal(ui.get('sendFileButton').classList.contains('hidden'), true);
+  assert.equal(await ui.menu.canSendFiles(), false);
+});
+
+
+test('revocation and failed access checks hide previously available sending', async () => {
+  for (const fail of [false,true]) {
+    const ui = fixture({token:'a'.repeat(64)});
+    await ui.menu.start({user:{email:'tester@example.com'}});
+    assert.equal(ui.get('sendFileButton').classList.contains('hidden'),false);
+    if (fail) ui.failAccess(); else ui.setPro(false);
+    assert.equal(await ui.menu.canSendFiles(),false);
+    assert.equal(ui.get('sendFileButton').classList.contains('hidden'),true);
+  }
 });

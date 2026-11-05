@@ -28,17 +28,29 @@ export function setupAccountMenu({ client, root = document, storage = sessionSto
     return data;
   }
   function render(access) {
-    $('issueTesterLink').classList.toggle('hidden', !access.developer);
-    $('accountRole').textContent = access.developer ? '개발자' : access.pro ? 'Pro 사용 중' : '무료 계정';
-    $('proStatus').textContent = access.pro ? 'Pro 등록 완료 · 파일 전송을 사용할 수 있어요.' : 'Pro 계정은 최대 2GB 파일을 보낼 수 있어요.';
+    $('issueTesterLink').classList.toggle('hidden', access.developer !== true);
+    $('accountRole').textContent = access.developer === true ? '개발자' : access.pro === true ? 'Pro 사용 중' : '무료 계정';
+    const pro = access.pro === true;
+    $('sendFileButton')?.classList.toggle('hidden', !pro);
+    if ($('proTitle')) $('proTitle').textContent = pro ? '최대 2GB 파일 보내기' : '파일 보내기는 Pro 전용이에요';
+    $('proStatus').textContent = pro ? 'Pro 등록 완료 · 파일 전송을 사용할 수 있어요.' : 'Pro 계정은 최대 2GB 파일을 보낼 수 있어요.';
   }
   async function refresh() {
     if (!session) return;
     const current = generation;
     try {
       const access = await rpc('get_account_access');
-      if (current === generation) render(access);
-    } catch { if (current === generation) $('accountMenuMessage').textContent = '계정 상태를 확인하지 못했어요. 다시 열어주세요.'; }
+      if (current !== generation) return null;
+      render(access);
+      return access;
+    } catch {
+      if (current === generation) {
+        render({ developer: false, pro: false });
+        $('proStatus').textContent = '권한을 확인하지 못했어요. 계정 메뉴를 다시 열어 확인해 주세요.';
+        $('accountMenuMessage').textContent = '계정 상태를 확인하지 못했어요. 다시 열어주세요.';
+      }
+      return null;
+    }
   }
   $('closeAccountMenu')?.addEventListener('click', () => { $('accountMenu').open = false; $('accountMenu').querySelector?.('summary')?.focus(); });
   $('accountMenu').addEventListener('toggle', () => { if ($('accountMenu').open) refresh(); });
@@ -65,9 +77,11 @@ export function setupAccountMenu({ client, root = document, storage = sessionSto
   });
 
   return {
+    async canSendFiles() { return (await refresh())?.pro === true; },
     async start(value) {
       session = value;
       const current = ++generation;
+      render({ developer: false, pro: false });
       $('accountMenu').classList.remove('hidden');
       $('menuAccountEmail').textContent = value.user.email || '내 계정';
       $('accountRole').textContent = '계정 확인 중';
@@ -97,6 +111,7 @@ export function setupAccountMenu({ client, root = document, storage = sessionSto
     },
     stop() {
       ++generation; session = null;
+      render({ developer: false, pro: false });
       $('accountMenu').open = false;
       $('accountMenu').classList.add('hidden');
       $('issueTesterLink').classList.add('hidden');

@@ -8345,18 +8345,28 @@ Option 2: Install and provide the "ws" package:
       return data;
     }
     function render(access) {
-      $2("issueTesterLink").classList.toggle("hidden", !access.developer);
-      $2("accountRole").textContent = access.developer ? "\uAC1C\uBC1C\uC790" : access.pro ? "Pro \uC0AC\uC6A9 \uC911" : "\uBB34\uB8CC \uACC4\uC815";
-      $2("proStatus").textContent = access.pro ? "Pro \uB4F1\uB85D \uC644\uB8CC \xB7 \uD30C\uC77C \uC804\uC1A1\uC744 \uC0AC\uC6A9\uD560 \uC218 \uC788\uC5B4\uC694." : "Pro \uACC4\uC815\uC740 \uCD5C\uB300 2GB \uD30C\uC77C\uC744 \uBCF4\uB0BC \uC218 \uC788\uC5B4\uC694.";
+      $2("issueTesterLink").classList.toggle("hidden", access.developer !== true);
+      $2("accountRole").textContent = access.developer === true ? "\uAC1C\uBC1C\uC790" : access.pro === true ? "Pro \uC0AC\uC6A9 \uC911" : "\uBB34\uB8CC \uACC4\uC815";
+      const pro = access.pro === true;
+      $2("sendFileButton")?.classList.toggle("hidden", !pro);
+      if ($2("proTitle")) $2("proTitle").textContent = pro ? "\uCD5C\uB300 2GB \uD30C\uC77C \uBCF4\uB0B4\uAE30" : "\uD30C\uC77C \uBCF4\uB0B4\uAE30\uB294 Pro \uC804\uC6A9\uC774\uC5D0\uC694";
+      $2("proStatus").textContent = pro ? "Pro \uB4F1\uB85D \uC644\uB8CC \xB7 \uD30C\uC77C \uC804\uC1A1\uC744 \uC0AC\uC6A9\uD560 \uC218 \uC788\uC5B4\uC694." : "Pro \uACC4\uC815\uC740 \uCD5C\uB300 2GB \uD30C\uC77C\uC744 \uBCF4\uB0BC \uC218 \uC788\uC5B4\uC694.";
     }
     async function refresh() {
       if (!session) return;
       const current = generation;
       try {
         const access = await rpc("get_account_access");
-        if (current === generation) render(access);
+        if (current !== generation) return null;
+        render(access);
+        return access;
       } catch {
-        if (current === generation) $2("accountMenuMessage").textContent = "\uACC4\uC815 \uC0C1\uD0DC\uB97C \uD655\uC778\uD558\uC9C0 \uBABB\uD588\uC5B4\uC694. \uB2E4\uC2DC \uC5F4\uC5B4\uC8FC\uC138\uC694.";
+        if (current === generation) {
+          render({ developer: false, pro: false });
+          $2("proStatus").textContent = "\uAD8C\uD55C\uC744 \uD655\uC778\uD558\uC9C0 \uBABB\uD588\uC5B4\uC694. \uACC4\uC815 \uBA54\uB274\uB97C \uB2E4\uC2DC \uC5F4\uC5B4 \uD655\uC778\uD574 \uC8FC\uC138\uC694.";
+          $2("accountMenuMessage").textContent = "\uACC4\uC815 \uC0C1\uD0DC\uB97C \uD655\uC778\uD558\uC9C0 \uBABB\uD588\uC5B4\uC694. \uB2E4\uC2DC \uC5F4\uC5B4\uC8FC\uC138\uC694.";
+        }
+        return null;
       }
     }
     $2("closeAccountMenu")?.addEventListener("click", () => {
@@ -8402,9 +8412,13 @@ Option 2: Install and provide the "ws" package:
       }
     });
     return {
+      async canSendFiles() {
+        return (await refresh())?.pro === true;
+      },
       async start(value) {
         session = value;
         const current = ++generation;
+        render({ developer: false, pro: false });
         $2("accountMenu").classList.remove("hidden");
         $2("menuAccountEmail").textContent = value.user.email || "\uB0B4 \uACC4\uC815";
         $2("accountRole").textContent = "\uACC4\uC815 \uD655\uC778 \uC911";
@@ -8435,6 +8449,7 @@ Option 2: Install and provide the "ws" package:
       stop() {
         ++generation;
         session = null;
+        render({ developer: false, pro: false });
         $2("accountMenu").open = false;
         $2("accountMenu").classList.add("hidden");
         $2("issueTesterLink").classList.add("hidden");

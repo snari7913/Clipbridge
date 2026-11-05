@@ -493,6 +493,7 @@ $('#sendFileButton').addEventListener('click', async () => {
   try {
     const { data, error } = await state.supabase.auth.getSession();
     if (error || !data.session) throw new Error('다시 로그인한 후 시도하세요.');
+    if (!await accountMenu.canSendFiles()) throw new Error('파일 보내기는 Clipbridge Pro 계정에서 사용할 수 있어요.');
     const channel = state.channel;
     const friend = state.friend;
     const transfer = await clipBridge.chooseAndUploadFile(data.session.access_token, state.device.id);

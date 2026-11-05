@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import handler from '../site/netlify/functions/files.mjs';
 
 const transferId = '11111111-1111-4111-8111-111111111111';
-function fixture(t, { visible = true, status = 'ready', expired = false } = {}) {
+function fixture(t, { visible = true, status = 'ready', expired = false, pro = true } = {}) {
   const calls = [];
   for (const key of ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET_NAME']) {
     const previous = process.env[key];
@@ -14,7 +14,7 @@ function fixture(t, { visible = true, status = 'ready', expired = false } = {}) 
     const url = new URL(input);
     calls.push(url.pathname);
     if (url.pathname === '/auth/v1/user') return Response.json({ id: 'recipient' });
-    if (url.pathname === '/rest/v1/pro_entitlements') return Response.json([{ status: 'active' }]);
+    if (url.pathname === '/rest/v1/pro_entitlements') return Response.json(pro ? [{ status: 'active' }] : []);
     if (url.pathname === '/rest/v1/file_transfers') return Response.json(visible ? [{
       id: transferId, user_id: 'sender', object_key: `sender/${transferId}`, status,
       file_name: 'shared.txt', size_bytes: 5,
@@ -58,4 +58,13 @@ test('expired file links cannot be reissued', async (t) => {
   const api = fixture(t, { expired: true });
   const response = await api.request('download');
   assert.equal(response.status, 410);
+});
+
+
+test('a free account cannot initiate an upload or access storage signing', async (t) => {
+  const api = fixture(t, {pro:false});
+  const response = await api.request('initiate');
+  assert.equal(response.status,403);
+  assert.equal((await response.json()).error,'pro_required');
+  assert.equal(api.calls.includes('/rest/v1/file_transfers'),false);
 });

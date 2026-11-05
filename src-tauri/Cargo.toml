@@ -1,6 +1,6 @@
 [package]
 name = "clipbridge"
-version = "0.5.2"
+version = "0.5.3"
 description = "Native clipboard sync for Windows and macOS"
 authors = ["Clipbridge"]
 edition = "2024"
