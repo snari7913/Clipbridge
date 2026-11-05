@@ -195,3 +195,19 @@ body {
   .copy-card, .pro-card { background: #f9fcfa; border-color: #d0e0d7; backdrop-filter: none; -webkit-backdrop-filter: none; }
   .copy-card:not(.empty) { border-color: #65b9a9; }
 }
+
+/* SVG check marks retain native checkbox semantics and keyboard operation. */
+.legal-emblem > svg { width: 28px; height: 28px; }
+.legal-check { position: relative; }
+.legal-check input { appearance: none; -webkit-appearance: none; border: 1.5px solid #8fa99b; border-radius: 6px; background: #ffffffb3; cursor: pointer; }
+.legal-check input:checked { background: #237d6b; border-color: #237d6b; }
+.legal-check input:indeterminate { background: #237d6b; border-color: #237d6b; }
+.legal-check-icon { position: absolute; left: 3px; top: 50%; width: 14px; height: 14px; transform: translateY(-50%); color: #fff; opacity: 0; pointer-events: none; }
+.legal-check-icon > svg { display: block; width: 100%; height: 100%; }
+.legal-check input:checked + .legal-check-icon { opacity: 1; }
+.legal-check input:indeterminate + .legal-check-icon { opacity: 1; }
+.icon-check-mixed { display: none; }
+.legal-check input:indeterminate + .legal-check-icon .icon-check-tick { display: none; }
+.legal-check input:indeterminate + .legal-check-icon .icon-check-mixed { display: block; }
+.legal-view-icon { display: inline-block; width: 13px; height: 13px; vertical-align: -2px; }
+@media (forced-colors: active) { .legal-check input { forced-color-adjust: none; background: Canvas; border-color: CanvasText; } .legal-check input:checked, .legal-check input:indeterminate { background: Highlight; border-color: Highlight; } .legal-check-icon { color: HighlightText; } }
