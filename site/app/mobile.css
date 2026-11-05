@@ -128,33 +128,31 @@ button:focus-visible, a:focus-visible { outline: 3px solid rgba(35,181,165,.4); 
 .account-menu summary:focus-visible, .drawer-links button:focus-visible { outline: 3px solid #23b5a5; outline-offset: 3px; }
 @keyframes drawer-reveal { from { opacity: 0; transform: translateX(-12px) scaleX(.86); } to { opacity: 1; transform: none; } }
 /* Frosted onboarding sheet, with a solid fallback for older webviews. */
-.legal-dialog { width: min(500px, calc(100vw - 32px)); max-height: min(780px, calc(100dvh - 48px)); margin: auto; padding: 0; color: #1c3830; border: 1px solid rgba(255,255,255,.9); border-radius: 32px; background: #f1f6f3; box-shadow: 0 30px 100px #183d3540, inset 0 1px 1px #fff; overflow: auto; }
-.legal-dialog[open] { animation: glass-arrive .3s cubic-bezier(.2,.75,.25,1); }
-.legal-dialog::backdrop { background: rgba(31,56,50,.25); backdrop-filter: blur(9px); -webkit-backdrop-filter: blur(9px); }
-.legal-sheet { padding: 30px; background: radial-gradient(ellipse at top left, #ffffffa8, transparent 65%); }
-.legal-heading { text-align: center; }
-.legal-emblem { display: grid; place-items: center; width: 52px; height: 52px; margin: 0 auto 20px; border-radius: 18px; border: 1px solid #ffffffd9; background: linear-gradient(145deg, #ffffffe6, #b7e2dca1); box-shadow: 0 8px 24px #257d6e18, inset 0 1px 0 #fff; color: #248775; font-size: 26px; }
-.legal-heading > p:first-of-type { font-size: 10px; letter-spacing: .16em; color: #55776b; }
-.legal-heading h2 { margin: 10px 0; font-size: 27px; letter-spacing: -.04em; }
-.legal-heading p { font-size: 13px; line-height: 1.6; color: #5a7168; }
-.legal-summary { margin: 24px 0 20px; font-size: 13px; line-height: 1.75; color: #536c61; }
-.legal-check { display: flex; align-items: center; gap: 10px; padding: 16px 0; font-size: 13px; cursor: pointer; }
+.legal-dialog { width: min(460px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); margin: auto; padding: 0; color: #24312d; border: 1px solid #dce3df; border-radius: 20px; background: #f8faf9; box-shadow: 0 18px 64px #1c332b26; overflow: auto; }
+.legal-dialog[open] { animation: none; }
+.legal-dialog::backdrop { background: rgba(31,45,39,.24); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+.legal-sheet { padding: 28px; }
+.legal-heading { text-align: left; }
+.legal-heading h2 { margin: 0 0 8px; font-size: 22px; font-weight: 600; letter-spacing: -.025em; }
+.legal-heading p { margin: 0; font-size: 13px; line-height: 1.6; color: #66736c; }
+.legal-summary { margin: 22px 0 16px; font-size: 12px; line-height: 1.75; color: #66736c; }
+.legal-check { display: flex; align-items: center; gap: 10px; padding: 15px 0; font-size: 13px; cursor: pointer; }
 .legal-check input { flex: 0 0 auto; width: 20px; height: 20px; margin: 0; accent-color: #198776; }
-.legal-check > strong { font-size: 14px; }
-.legal-check small { margin-left: 5px; font-size: 10px; color: #397b68; }
+.legal-check > strong { font-size: 13px; font-weight: 600; }
+.legal-check small { margin-left: 5px; font-size: 11px; color: #66736c; }
 .legal-check-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-top: 1px solid #cadbd280; }
-.legal-check-row > button { flex: 0 0 auto; padding: 10px 0 10px 8px; border: 0; background: transparent; color: #397b68; font: inherit; font-size: 11px; cursor: pointer; }
-.legal-footnote { font-size: 11px; line-height: 1.7; color: #62796e; }
-.legal-actions { display: flex; gap: 10px; margin-top: 24px; }
-.legal-actions button { flex: 1; min-height: 46px; padding: 12px; border: 1px solid #ffffffad; border-radius: 15px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; color: #375d50; background: #ffffff80; }
-.legal-actions #legalContinue, .legal-actions #legalBack { color: #fff; background: #237d6b; box-shadow: 0 6px 18px #18614e24, inset 0 1px 0 #ffffff30; }
+.legal-check-row > button { flex: 0 0 auto; padding: 10px 0 10px 8px; border: 0; background: transparent; color: #66736c; font: inherit; font-size: 12px; cursor: pointer; }
+.legal-footnote { margin: 16px 0 0; font-size: 11px; line-height: 1.65; color: #77827b; }
+.legal-actions { display: flex; gap: 8px; margin-top: 24px; }
+.legal-actions button { flex: 1; min-height: 42px; padding: 10px 12px; border: 1px solid #d9e1dc; border-radius: 9px; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; color: #48584f; background: #ffffff9c; }
+.legal-actions #legalContinue, .legal-actions #legalBack { color: #fff; border-color: #254b3e; background: #254b3e; box-shadow: none; }
 .legal-actions #legalContinue:disabled { background: #d5e1db; color: #61786b; box-shadow: none; cursor: default; }
 .legal-document { max-height: min(340px, 40dvh); margin-top: 22px; padding: 0 10px; overflow-y: auto; font-size: 13px; line-height: 1.8; color: #38564a; }
 .legal-document h2 { margin-top: 22px; font-size: 15px; }
 .legal-document a { color: #146858; overflow-wrap: anywhere; }
 .legal-document ul { padding-left: 20px; }
 .legal-dialog :focus-visible { outline: 3px solid #23a38d; outline-offset: 3px; }
-@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .legal-dialog { background: rgba(240,248,243,.78); backdrop-filter: blur(40px) saturate(160%); -webkit-backdrop-filter: blur(40px) saturate(160%); } }
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .legal-dialog { background: rgba(248,250,249,.9); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); } }
 @keyframes glass-arrive { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .account-menu[open] .account-dropdown, .legal-dialog[open] { animation: none; } .menu-glyph i, .friend-panel > summary::after { transition: none; } }
 @media (prefers-reduced-transparency: reduce) { .legal-dialog, .account-dropdown { background: #f1f6f3; backdrop-filter: none; -webkit-backdrop-filter: none; } }
@@ -197,11 +195,10 @@ body {
 }
 
 /* SVG check marks retain native checkbox semantics and keyboard operation. */
-.legal-emblem > svg { width: 28px; height: 28px; }
 .legal-check { position: relative; }
-.legal-check input { appearance: none; -webkit-appearance: none; border: 1.5px solid #8fa99b; border-radius: 6px; background: #ffffffb3; cursor: pointer; }
-.legal-check input:checked { background: #237d6b; border-color: #237d6b; }
-.legal-check input:indeterminate { background: #237d6b; border-color: #237d6b; }
+.legal-check input { appearance: none; -webkit-appearance: none; border: 1.5px solid #8fa99b; border-radius: 4px; background: #ffffffb3; cursor: pointer; }
+.legal-check input:checked { background: #254b3e; border-color: #254b3e; }
+.legal-check input:indeterminate { background: #254b3e; border-color: #254b3e; }
 .legal-check-icon { position: absolute; left: 3px; top: 50%; width: 14px; height: 14px; transform: translateY(-50%); color: #fff; opacity: 0; pointer-events: none; }
 .legal-check-icon > svg { display: block; width: 100%; height: 100%; }
 .legal-check input:checked + .legal-check-icon { opacity: 1; }
