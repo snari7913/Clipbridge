@@ -11,6 +11,7 @@ import { setupAccountMenu } from '../site/account-menu.js';
 import { withTimeout, needsReconnect, validClipboardPayload } from './desktop-recovery.js';
 import { updateErrorMessage } from './update-errors.js';
 import { performUpdate } from './update-flow.js';
+import { createUpdateMonitor, refreshAvailableUpdate } from './update-monitor.js';
 
 const clipBridge = {
   getDeviceInfo: () => invoke('get_device_info'),
@@ -103,17 +104,24 @@ function showMessage(text, isError = false) {
 
 async function checkForUpdate() {
   try {
-    const update = await check({ timeout: 15_000 });
-    if (!update) return;
-    state.update = update;
-    $('#updateTitle').textContent = `Clipbridge ${update.version} 업데이트 가능`;
-    $('#updateDetail').textContent = update.body || '새 버전을 바로 설치할 수 있어요.';
-    $('#updateBanner').classList.remove('hidden');
-    logEvent('update-available', { version: update.version });
+    await refreshAvailableUpdate({
+      check, getCurrent: () => state.update, isUpdating: () => Boolean(state.updating),
+      onAvailable: update => {
+        state.update = update;
+        $('#updateTitle').textContent = `Clipbridge ${update.version} 업데이트 가능`;
+        $('#updateDetail').textContent = '새 버전을 사용할 수 있습니다.';
+        $('#updateButton').textContent = '지금 업데이트';
+        $('#updateBanner').classList.remove('hidden');
+        logEvent('update-available', { version: update.version });
+      },
+    });
   } catch (error) {
     logEvent('update-check-error', { message: updateErrorMessage(error) });
   }
 }
+const updateMonitor = createUpdateMonitor({
+  checkForUpdate, isUpdating: () => Boolean(state.updating),
+});
 
 $('#updateButton').addEventListener('click', async () => {
   if (state.updating) return;
@@ -625,11 +633,15 @@ async function initialize() {
   });
   const { data } = await state.supabase.auth.getSession();
   if (data.session) await showSignedIn(data.session);
-  setTimeout(checkForUpdate, 1200);
 }
 
 initialize().catch((error) => showMessage(`앱을 시작하지 못했습니다: ${error.message}`, true));
 
-window.addEventListener('online', recoverConnection);
-listen('app-resumed', recoverConnection).catch(() => {});
+window.addEventListener('online', () => { recoverConnection(); void updateMonitor.request(); });
+listen('app-resumed', () => { recoverConnection(); void updateMonitor.request(); }).catch(() => {});
+window.addEventListener('focus', () => { void updateMonitor.request(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') void updateMonitor.request();
+});
+updateMonitor.start();
 setInterval(recoverConnection, 30_000);
