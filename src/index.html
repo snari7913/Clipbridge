@@ -21,7 +21,7 @@
             <strong id="menuAccountEmail">내 계정</strong><span id="accountRole">계정 확인 중</span>
             <button id="issueTesterLink" class="friend-button hidden" type="button">테스터 링크 발급</button>
             <div id="testerInviteResult" class="hidden"><label for="testerInviteUrl">테스터 초대 링크</label><input id="testerInviteUrl" readonly /><button id="copyTesterLink" class="friend-button secondary" type="button">링크 복사</button></div>
-            <nav class="drawer-links"><button type="button" data-legal="terms">서비스 이용약관</button><button type="button" data-legal="privacy">개인정보처리방침</button></nav><p id="accountMenuMessage" role="status" aria-live="polite"></p>
+            <nav class="drawer-links"><button type="button" data-legal="terms">서비스 이용약관</button><button type="button" data-legal="privacy">개인정보처리방침</button></nav><button id="logoutButton" class="menu-logout" type="button">로그아웃</button><p id="accountMenuMessage" role="status" aria-live="polite"></p>
           </div>
         </details>
         <img class="mark" src="assets/clipbridge-icon.png" alt="" aria-hidden="true" />
@@ -90,7 +90,6 @@
             <span><strong>클립보드 동기화</strong><small>텍스트를 복사하면 로그인한 다른 기기로 전송</small></span>
             <input id="syncToggle" type="checkbox" checked /><i></i>
           </label>
-          <button id="logoutButton" class="quiet" type="button">로그아웃</button>
         </footer>
 
         <section id="proPanel" class="file-transfer">

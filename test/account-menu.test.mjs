@@ -21,6 +21,7 @@ function fixture({ developer = false, token = null } = {}) {
   const storage = { getItem: name => stored.get(name), setItem: (name, value) => stored.set(name, value), removeItem: name => stored.delete(name) };
   const page = { location: { hash: token ? '#tester=' + token : '', pathname: '/app/', search: '' }, history: { replaceState() {} } };
   const client = { rpc(name, args) { calls.push({ name, args }); return { async abortSignal() {
+    if (name === 'redeem_tester_invite') proActive = true;
     if (accessFailed && name === 'get_account_access') return {error: new Error('offline')};
     return { data: name === 'create_tester_invite' ? { token: 'b'.repeat(64) } : { developer, pro: name === 'redeem_tester_invite' || proActive }, error: null };
   } }; } };
@@ -82,4 +83,22 @@ test('revocation and failed access checks hide previously available sending', as
     assert.equal(await ui.menu.canSendFiles(),false);
     assert.equal(ui.get('sendFileButton').classList.contains('hidden'),true);
   }
+});
+
+test('a desktop deep link before login is redeemed after the user signs in', async () => {
+  const ui=fixture();const token='c'.repeat(64);
+  await ui.menu.acceptInvite(token);
+  assert.equal(ui.calls.length,0);
+  assert.equal(ui.stored.get('clipbridge-tester-invite'),token);
+  await ui.menu.start({user:{email:'tester@example.com'}});
+  assert.equal(ui.calls[0].name,'redeem_tester_invite');
+  assert.equal(ui.calls[0].args.p_token,token);
+  assert.equal(ui.get('testerNotice').textContent,'Pro 등록 완료');
+});
+test('a desktop deep link for a signed-in account enrolls immediately', async () => {
+  const ui=fixture();await ui.menu.start({user:{email:'tester@example.com'}});
+  await ui.menu.acceptInvite('d'.repeat(64));
+  assert.equal(ui.get('testerNotice').textContent,'Pro 등록 완료');
+  assert.equal(ui.get('sendFileButton').classList.contains('hidden'),false);
+  await assert.rejects(ui.menu.acceptInvite('bad'),/invalid_invite/);
 });

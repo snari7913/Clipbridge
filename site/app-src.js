@@ -3,6 +3,10 @@ import { createClient } from '../node_modules/@supabase/supabase-js/dist/module/
 import { setupEmailLogin } from './email-login.js';
 import { setupFriendConnection } from './friend-connection.js';
 import { setupAccountMenu } from './account-menu.js';
+import { legacyInviteRedirect } from './tester-invite.js';
+
+const desktopInvite = legacyInviteRedirect(location, navigator);
+if (desktopInvite) location.replace(desktopInvite);
 
 const SUPABASE_URL = 'https://mlhnaizofrknrydaxpuo.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_PyeNPMJ28i0t-8iBhcvTAQ_T1Hgin5K';
@@ -224,6 +228,13 @@ $('#logoutButton').addEventListener('click', async () => {
 });
 
 async function initialize() {
+  if (desktopInvite) return;
+  if (new URLSearchParams(location.search).get('enroll') === 'web') {
+    document.title = '테스터 등록 · Clipbridge';
+    document.querySelector('#loginView .kicker').textContent = '테스터 등록';
+    document.querySelector('#loginView h1').textContent = '계정에 Pro 등록하기';
+    document.querySelector('#loginView > div > p:last-child').textContent = '초대받은 계정으로 로그인하세요. 등록된 Pro 권한은 PC 앱에서도 사용할 수 있습니다.';
+  }
   state.deviceId = getDeviceId();
   legalConsent = setupLegalConsent({ client: supabase });
   accountMenu = setupAccountMenu({ client: supabase });

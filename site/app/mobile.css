@@ -208,3 +208,7 @@ body {
 .legal-check input:indeterminate + .legal-check-icon .icon-check-mixed { display: block; }
 .legal-view-icon { display: inline-block; width: 13px; height: 13px; vertical-align: -2px; }
 @media (forced-colors: active) { .legal-check input { forced-color-adjust: none; background: Canvas; border-color: CanvasText; } .legal-check input:checked, .legal-check input:indeterminate { background: Highlight; border-color: Highlight; } .legal-check-icon { color: HighlightText; } }
+
+.menu-logout { display: block; width: 100%; margin-top: 22px; padding: 11px 16px; border: 1px solid #d1dcd5; border-radius: 999px; background: #ffffff9c; color: #5a6961; font: inherit; font-size: 12px; cursor: pointer; }
+.menu-logout:hover { background: #fff; color: #243b30; }
+.menu-logout:focus-visible { outline: 3px solid #23a38d; outline-offset: 3px; }

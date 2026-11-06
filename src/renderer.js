@@ -8,6 +8,7 @@ import { relaunch } from '@tauri-apps/plugin-process';
 import { setupEmailLogin } from '../site/email-login.js';
 import { setupFriendConnection } from '../site/friend-connection.js';
 import { setupAccountMenu } from '../site/account-menu.js';
+import { readDesktopTesterInvite } from '../site/tester-invite.js';
 import { withTimeout, needsReconnect, validClipboardPayload } from './desktop-recovery.js';
 import { updateErrorMessage } from './update-errors.js';
 import { performUpdate } from './update-flow.js';
@@ -407,6 +408,8 @@ async function handleAuthCallback(callbackUrl) {
   if (authCallbacks.has(callbackUrl)) return;
   try {
     const url = new URL(callbackUrl);
+    const invite = readDesktopTesterInvite(url);
+    if (invite) { await accountMenu.acceptInvite(invite); return; }
     if (url.protocol !== 'clipbridge:' || url.hostname !== 'auth' || url.pathname !== '/callback') return;
     authCallbacks.add(callbackUrl);
     showMessage('Google 로그인을 완료하는 중…');

@@ -1,9 +1,7 @@
-const INVITE_STORAGE = 'clipbridge-tester-invite';
+import { testerInviteUrl, normalizeTesterToken } from './tester-invite.js';
+export { testerInviteUrl };
 
-export function testerInviteUrl(token) {
-  if (!/^[0-9a-f]{64}$/.test(token)) throw new Error('invalid_invite');
-  return `https://clipbridge.duckdns.org/app/#tester=${token}`;
-}
+const INVITE_STORAGE = 'clipbridge-tester-invite';
 
 export function setupAccountMenu({ client, root = document, storage = sessionStorage, page = window }) {
   const $ = id => root.querySelector(`#${id}`);
@@ -77,6 +75,14 @@ export function setupAccountMenu({ client, root = document, storage = sessionSto
   });
 
   return {
+    async acceptInvite(value) {
+      const token = normalizeTesterToken(value);
+      if (!token) throw new Error('invalid_invite');
+      storage.setItem(INVITE_STORAGE, token);
+      $('testerNotice').classList.remove('hidden');
+      $('testerNotice').textContent = '테스터 초대 링크입니다. 로그인하면 Pro 등록이 완료됩니다.';
+      if (session) await this.start(session);
+    },
     async canSendFiles() { return (await refresh())?.pro === true; },
     async start(value) {
       session = value;

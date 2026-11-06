@@ -8319,12 +8319,29 @@ Option 2: Install and provide the "ws" package:
     };
   }
 
+  // site/tester-invite.js
+  function normalizeTesterToken(value) {
+    return typeof value === "string" && /^[0-9a-f]{64}$/i.test(value) ? value.toLowerCase() : null;
+  }
+  function readTesterToken(hash) {
+    return normalizeTesterToken(new URLSearchParams(hash.replace(/^#/, "")).get("tester"));
+  }
+  function testerInviteUrl(value) {
+    const token = normalizeTesterToken(value);
+    if (!token) throw new Error("invalid_invite");
+    return `https://clipbridge.duckdns.org/invite/#tester=${token}`;
+  }
+  function isMobileDevice(device) {
+    return /Android|iPhone|iPad|iPod|Mobile/i.test(device.userAgent || "") || device.platform === "MacIntel" && device.maxTouchPoints > 1;
+  }
+  function legacyInviteRedirect(location2, device) {
+    const token = readTesterToken(location2.hash);
+    if (!token || isMobileDevice(device) || new URLSearchParams(location2.search).get("enroll") === "web") return null;
+    return `/invite/#tester=${token}`;
+  }
+
   // site/account-menu.js
   var INVITE_STORAGE = "clipbridge-tester-invite";
-  function testerInviteUrl(token) {
-    if (!/^[0-9a-f]{64}$/.test(token)) throw new Error("invalid_invite");
-    return `https://clipbridge.duckdns.org/app/#tester=${token}`;
-  }
   function setupAccountMenu({ client, root = document, storage = sessionStorage, page = window }) {
     const $2 = (id) => root.querySelector(`#${id}`);
     let session;
@@ -8414,6 +8431,14 @@ Option 2: Install and provide the "ws" package:
       }
     });
     return {
+      async acceptInvite(value) {
+        const token2 = normalizeTesterToken(value);
+        if (!token2) throw new Error("invalid_invite");
+        storage.setItem(INVITE_STORAGE, token2);
+        $2("testerNotice").classList.remove("hidden");
+        $2("testerNotice").textContent = "\uD14C\uC2A4\uD130 \uCD08\uB300 \uB9C1\uD06C\uC785\uB2C8\uB2E4. \uB85C\uADF8\uC778\uD558\uBA74 Pro \uB4F1\uB85D\uC774 \uC644\uB8CC\uB429\uB2C8\uB2E4.";
+        if (session) await this.start(session);
+      },
       async canSendFiles() {
         return (await refresh())?.pro === true;
       },
@@ -8462,6 +8487,8 @@ Option 2: Install and provide the "ws" package:
   }
 
   // site/app-src.js
+  var desktopInvite = legacyInviteRedirect(location, navigator);
+  if (desktopInvite) location.replace(desktopInvite);
   var SUPABASE_URL = "https://mlhnaizofrknrydaxpuo.supabase.co";
   var SUPABASE_KEY = "sb_publishable_PyeNPMJ28i0t-8iBhcvTAQ_T1Hgin5K";
   var $ = (selector) => document.querySelector(selector);
@@ -8672,6 +8699,13 @@ Option 2: Install and provide the "ws" package:
     location.reload();
   });
   async function initialize() {
+    if (desktopInvite) return;
+    if (new URLSearchParams(location.search).get("enroll") === "web") {
+      document.title = "\uD14C\uC2A4\uD130 \uB4F1\uB85D \xB7 Clipbridge";
+      document.querySelector("#loginView .kicker").textContent = "\uD14C\uC2A4\uD130 \uB4F1\uB85D";
+      document.querySelector("#loginView h1").textContent = "\uACC4\uC815\uC5D0 Pro \uB4F1\uB85D\uD558\uAE30";
+      document.querySelector("#loginView > div > p:last-child").textContent = "\uCD08\uB300\uBC1B\uC740 \uACC4\uC815\uC73C\uB85C \uB85C\uADF8\uC778\uD558\uC138\uC694. \uB4F1\uB85D\uB41C Pro \uAD8C\uD55C\uC740 PC \uC571\uC5D0\uC11C\uB3C4 \uC0AC\uC6A9\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4.";
+    }
     state.deviceId = getDeviceId();
     legalConsent = setupLegalConsent({ client: supabase });
     accountMenu = setupAccountMenu({ client: supabase });
