@@ -1,15 +1,15 @@
 {
-  "version": "0.5.7",
+  "version": "0.5.8",
   "notes": "새 버전을 사용할 수 있습니다.",
-  "pub_date": "2026-11-07T00:46:31.835130+00:00",
+  "pub_date": "2026-11-07T08:32:02.759554+00:00",
   "platforms": {
     "windows-x86_64": {
-      "url": "https://clipbridge.duckdns.org/updates/0.5.7/Clipbridge_0.5.7_x64-setup.exe",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSY05GaTdzY0ZmcjdOQ2Y2cHdBZjVOVFdnRy8zU0FBWGZRcFBQZEkzV1pBV1Nmd0NMcEhDTkZBSVl0elNtS3VaeWJFOFNzTnlMOUdRYU9GUlU0bmt6Y0s5YUloRTczRHdFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk0MDEyMzU5CWZpbGU6Q2xpcGJyaWRnZV8wLjUuN194NjQtc2V0dXAuZXhlCXZlcnNpb246MC41LjcKbEZlM3hoWFJ3ZTBjbWZCVk80d014Vy9MVjIxblJxeWpSQStoZ3ZBUVUvcFJxbG1iT1dwdjRxRU5QRFVqcDRpNitBZlFPc0xQaTYwczdNQVRDTHByREE9PQo="
+      "url": "https://clipbridge.duckdns.org/updates/0.5.8/Clipbridge_0.5.8_x64-setup.exe",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSY05GaTdzY0ZmcjV1elFsV2M2bktrUWRUUEpOWGlIUGg5YmtjamZDMlJEWGZEMlZTUTU5ZkIwWTVMNFk2MmpTSUxPcE1SWDlYSFdaZnNrdmpDdjl6eFRUSW93ZUdvUndvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk0MDQwMjkzCWZpbGU6Q2xpcGJyaWRnZV8wLjUuOF94NjQtc2V0dXAuZXhlCXZlcnNpb246MC41LjgKTm1DME9pTEpQUDlTWWdFTjRjalVUU3ZBMHk2UDZUU05uSnVyV01ndklFVmhJMkwvcnFPWllkbkNUbjh4V2RFWmhnaHQvY2ZCUVNpOUlXNVhiRHUxRFE9PQo="
     },
     "darwin-aarch64": {
-      "url": "https://clipbridge.duckdns.org/updates/0.5.7/Clipbridge-0.5.7-darwin-aarch64.app.tar.gz",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSY05GaTdzY0Zmci9vaitHUTdMQTFhMmJpaHVvelV1WlNXd2VWNWplbEs2WXoxTUtnTHF0aUIwa3FKSC92azhiUWhvMDNaVHNZZ0c5cU9GQkhTbkNEOU8yb2ZLcnJienc4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk0MDEyMTIwCWZpbGU6Q2xpcGJyaWRnZS5hcHAudGFyLmd6CXZlcnNpb246MC41LjcKUHV4ZmR4OUpkdUZ0ZTE2bjRnOXFRc3BuSURUdmZBd2FJRUc0Y3RUclJZcCtoN20wZy9pcktJVmMvL2kvWFhURjNtcXJFSUxSdTFtMWhNVWROUFFDQmc9PQo="
+      "url": "https://clipbridge.duckdns.org/updates/0.5.8/Clipbridge-0.5.8-darwin-aarch64.app.tar.gz",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSY05GaTdzY0ZmcjZXVTc3Qk10ZHkxajlIdEdsVUoxZXMwL3JXcEFGeGxVQWRQMVA4YXlEdXRKUC8xQlMwU2RCUkVUcEZoSVlCemF2Z1hqMzlPcEtTSXc4TFdQZFBhb2c0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk0MDQwMTUzCWZpbGU6Q2xpcGJyaWRnZS5hcHAudGFyLmd6CXZlcnNpb246MC41LjgKM3F6QmtFa3c5SWpVR2JNaWVaZUJqSTlYUDJkT2tDdTFFZFJLbTlTdmIxZHRDb1VqL2IzWTJCVGdxSXUzaTRwTlNUY293QmNIN3R6V0NiNjZxUGZyQkE9PQo="
     }
   }
 }
