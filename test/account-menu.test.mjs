@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setupAccountMenu, testerInviteUrl } from '../site/account-menu.js';
 
-function fixture({ developer = false, token = null } = {}) {
-  let proActive = Boolean(token);
+function fixture({ developer = false, token = null, pro = false } = {}) {
+  let proActive = pro;
   let accessFailed = false;
   const elements = new Map();
   const root = { addEventListener() {}, querySelector(id) {
@@ -49,8 +49,8 @@ test('a link survives login and completes Pro enrollment for the signed-in accou
   const ui = fixture({ token });
   assert.match(ui.get('testerNotice').textContent, /로그인/);
   await ui.menu.start({ user: { email: 'tester@example.com' } });
-  assert.equal(ui.calls[0].name, 'redeem_tester_invite');
-  assert.equal(ui.calls[0].args.p_token, token);
+  assert.equal(ui.calls[1].name, 'redeem_tester_invite');
+  assert.equal(ui.calls[1].args.p_token, token);
   assert.equal(ui.get('testerNotice').textContent, 'Pro 등록 완료');
   assert.equal(ui.stored.size, 0);
 });
@@ -91,8 +91,8 @@ test('a desktop deep link before login is redeemed after the user signs in', asy
   assert.equal(ui.calls.length,0);
   assert.equal(ui.stored.get('clipbridge-tester-invite'),token);
   await ui.menu.start({user:{email:'tester@example.com'}});
-  assert.equal(ui.calls[0].name,'redeem_tester_invite');
-  assert.equal(ui.calls[0].args.p_token,token);
+  assert.equal(ui.calls[1].name,'redeem_tester_invite');
+  assert.equal(ui.calls[1].args.p_token,token);
   assert.equal(ui.get('testerNotice').textContent,'Pro 등록 완료');
 });
 test('a desktop deep link for a signed-in account enrolls immediately', async () => {
@@ -101,4 +101,14 @@ test('a desktop deep link for a signed-in account enrolls immediately', async ()
   assert.equal(ui.get('testerNotice').textContent,'Pro 등록 완료');
   assert.equal(ui.get('sendFileButton').classList.contains('hidden'),false);
   await assert.rejects(ui.menu.acceptInvite('bad'),/invalid_invite/);
+});
+
+
+test('an existing Pro account cannot register again or consume an invitation', async () => {
+  const ui=fixture({token:'a'.repeat(64),pro:true});
+  await ui.menu.start({user:{email:'pro@example.com'}});
+  assert.equal(ui.calls.some(call=>call.name==='redeem_tester_invite'),false);
+  assert.equal(ui.stored.size,0);
+  assert.equal(ui.get('testerNotice').textContent,'이미 Pro를 사용 중인 계정입니다.');
+  assert.equal(ui.get('sendFileButton').classList.contains('hidden'),false);
 });

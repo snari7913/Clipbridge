@@ -30,8 +30,10 @@ begin
   result := public.redeem_tester_invite(invitation->>'token');
   assert (result->>'pro')::boolean;
   assert not (result->>'developer')::boolean;
-  result := public.redeem_tester_invite(invitation->>'token');
-  assert (result->>'pro')::boolean;
+  begin
+    perform public.redeem_tester_invite(invitation->>'token');
+    raise exception 'Existing Pro registered again';
+  exception when raise_exception then if sqlerrm <> 'already_pro' then raise; end if; end;
   perform set_config('request.jwt.claim.sub', outsider_id::text, true);
   begin
     perform public.redeem_tester_invite(invitation->>'token');
@@ -59,10 +61,18 @@ begin
   perform set_config('request.jwt.claim.sub',owner_id::text,true);
   paid := public.create_tester_invite();
   perform set_config('request.jwt.claim.sub',outsider_id::text,true);
+  begin
+    perform public.redeem_tester_invite(paid->>'token');
+    raise exception 'A paid account consumed a fresh invite';
+  exception when raise_exception then if sqlerrm <> 'already_pro' then raise; end if; end;
+  reset role;
+  assert exists(select 1 from public.pro_entitlements where user_id=outsider_id and source='paid' and expires_at=paid_expires);
+  assert exists(select 1 from public.beta_tester_invites where token_hash=encode(sha256(convert_to(paid->>'token','UTF8')),'hex') and redeemed_by is null);
+  set local role authenticated;
+  perform set_config('request.jwt.claim.sub',tester_id::text,true);
   result := public.redeem_tester_invite(paid->>'token');
   assert (result->>'pro')::boolean;
   reset role;
-  assert exists(select 1 from public.pro_entitlements where user_id=outsider_id and source='paid' and expires_at=paid_expires);
   update auth.users set email_confirmed_at = null where id = owner_id;
   set local role authenticated;
   perform set_config('request.jwt.claim.sub', owner_id::text, true);

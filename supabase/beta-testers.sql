@@ -51,23 +51,29 @@ declare invitation public.beta_tester_invites; v_token text := lower(trim(p_toke
 begin
   if auth.uid() is null then raise exception 'unauthorized'; end if;
   if v_token is null or v_token !~ '^[0-9a-f]{64}$' then raise exception 'invalid_invite'; end if;
+  -- Serialize different invitations claimed by the same account.
+  perform pg_advisory_xact_lock(hashtextextended(auth.uid()::text, 2));
   select * into invitation from public.beta_tester_invites
     where token_hash = encode(sha256(convert_to(v_token, 'UTF8')), 'hex') for update;
   if not found then raise exception 'invalid_invite'; end if;
   if invitation.redeemed_by is not null then
     if invitation.redeemed_by = auth.uid() then
-      -- Idempotent reloads must not undo an administrator's later revocation.
+      -- Reopening a used link must neither grant again nor undo revocation.
+      if (public.get_account_access()->>'pro')::boolean then raise exception 'already_pro'; end if;
       return public.get_account_access();
     end if;
     raise exception 'invite_used';
   end if;
   if invitation.expires_at <= clock_timestamp() then raise exception 'invite_expired'; end if;
+  if (public.get_account_access()->>'pro')::boolean then raise exception 'already_pro'; end if;
   insert into public.pro_entitlements(user_id, status, source, granted_at, expires_at)
     values (auth.uid(), 'active', 'beta-tester', clock_timestamp(), null)
     on conflict (user_id) do update set status = 'active', source = 'beta-tester',
       granted_at = clock_timestamp(), expires_at = null, updated_at = clock_timestamp()
     where pro_entitlements.status <> 'active'
       or (pro_entitlements.expires_at is not null and pro_entitlements.expires_at <= clock_timestamp());
+  -- Also preserve an entitlement granted concurrently by another service.
+  if not found then raise exception 'already_pro'; end if;
   update public.beta_tester_invites set redeemed_by = auth.uid(), redeemed_at = clock_timestamp()
     where id = invitation.id;
   return public.get_account_access();

@@ -212,3 +212,39 @@ body {
 .menu-logout { display: block; width: 100%; margin-top: 22px; padding: 11px 16px; border: 1px solid #d1dcd5; border-radius: 999px; background: #ffffff9c; color: #5a6961; font: inherit; font-size: 12px; cursor: pointer; }
 .menu-logout:hover { background: #fff; color: #243b30; }
 .menu-logout:focus-visible { outline: 3px solid #23a38d; outline-offset: 3px; }
+
+/* Invitation enrollment also fits a desktop browser. */
+.enrollment-page { background: radial-gradient(ellipse at 75% 45%, #e7efeb 0, transparent 60%), #f4f6f3; }
+.enrollment-page .mobile-shell { width: min(100%, 1040px); padding: 32px 40px; }
+.enrollment-page .mobile-header { border-bottom-color: #e0e6de; }
+.enrollment-page .connection-pill { display: none; }
+.enrollment-page .login-view { display: grid; grid-template-columns: 1fr 1fr; align-content: center; align-items: center; gap: 70px; padding: 64px 0; }
+.enrollment-page .login-view h1 { font-size: clamp(32px,4vw,44px); line-height: 1.25; font-weight: 550; letter-spacing: -.05em; }
+.enrollment-page .login-view p { font-size: 13px; }
+.enrollment-page .login-methods { padding: 26px; background: #ffffffb3; border: 1px solid #e1e7e1; border-radius: 20px; box-shadow: 0 12px 36px #29473808; }
+.enrollment-page .main-button { margin-top: 0; min-height: 49px; border-radius: 10px; background: #254b3e; box-shadow: none; font-size: 13px; }
+.enrollment-page .primary-button { border-radius: 10px; background: #254b3e; border-color: #254b3e; }
+.enrollment-page .email-form input { border-radius: 8px; background: #ffffff9c; border-color: #d6dfd7; }
+.enrollment-page .auth-divider { margin: 22px 0 18px; }
+.enrollment-page .auth-divider::before, .enrollment-page .auth-divider::after { background: #e0e6de; }
+.enrollment-page .login-view .privacy-note { margin-top: 16px; font-size: 11px; }
+.enrollment-page:has(#loginView:not(.hidden)) #testerNotice { display: none; }
+.enrollment-page .mobile-footer { border-top: 1px solid #e0e6de; }
+@media (max-width: 700px) {
+  .enrollment-page .mobile-shell { padding: 26px 22px; }
+  .enrollment-page .login-view { grid-template-columns: 1fr; gap: 30px; padding: 42px 0 30px; }
+  .enrollment-page .login-view h1 { font-size: 34px; }
+  .enrollment-page .login-view > div > p:last-child { margin-top: 18px; }
+  .enrollment-page .login-methods { padding: 24px; }
+}
+.enrollment-page .login-methods { border-radius: 28px; border-color: #ffffffd9; background: #ffffffa1; }
+.enrollment-page .main-button, .enrollment-page .primary-button { border-radius: 999px; }
+.enrollment-page .email-form input { border-radius: 14px; }
+.enrollment-page .tester-notice { border-radius: 18px; }
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .enrollment-page .login-methods { backdrop-filter: blur(18px) saturate(115%); -webkit-backdrop-filter: blur(18px) saturate(115%); }
+}
+@media (prefers-reduced-transparency: reduce) { .enrollment-page .login-methods { background: #fafcf9; backdrop-filter: none; -webkit-backdrop-filter: none; border-color: #dbe3dc; } }
+@media (min-width: 700px) {
+  .enrollment-page .mobile-shell { margin: 0 auto; min-height: 100svh; border: 0; box-shadow: none; background: transparent; }
+}

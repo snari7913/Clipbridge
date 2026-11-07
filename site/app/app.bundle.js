@@ -8458,6 +8458,14 @@ Option 2: Install and provide the "ws" package:
           $2("testerNotice").classList.remove("hidden");
           $2("testerNotice").textContent = "Pro \uB4F1\uB85D \uC911\u2026";
           try {
+            const existing = await rpc("get_account_access");
+            if (current !== generation) return;
+            if (existing.pro === true) {
+              storage.removeItem(INVITE_STORAGE);
+              $2("testerNotice").textContent = "\uC774\uBBF8 Pro\uB97C \uC0AC\uC6A9 \uC911\uC778 \uACC4\uC815\uC785\uB2C8\uB2E4.";
+              render(existing);
+              return;
+            }
             const access = await rpc("redeem_tester_invite", { p_token: pending });
             if (current !== generation) return;
             storage.removeItem(INVITE_STORAGE);
@@ -8466,9 +8474,10 @@ Option 2: Install and provide the "ws" package:
           } catch (error) {
             if (current !== generation) return;
             const message = error.message || String(error);
+            const alreadyPro = /already_pro/.test(message);
             const invalid = /invite_(used|expired)|invalid_invite/.test(message);
-            if (invalid) storage.removeItem(INVITE_STORAGE);
-            $2("testerNotice").textContent = invalid ? "\uB9CC\uB8CC\uB418\uC5C8\uAC70\uB098 \uC0AC\uC6A9\uB41C \uD14C\uC2A4\uD130 \uB9C1\uD06C\uC785\uB2C8\uB2E4. \uC0C8 \uB9C1\uD06C\uB97C \uC694\uCCAD\uD574 \uC8FC\uC138\uC694." : "Pro \uB4F1\uB85D\uC744 \uC644\uB8CC\uD558\uC9C0 \uBABB\uD588\uC5B4\uC694. \uC5F0\uACB0\uC744 \uD655\uC778\uD558\uACE0 \uB2E4\uC2DC \uC5F4\uC5B4\uC8FC\uC138\uC694.";
+            if (invalid || alreadyPro) storage.removeItem(INVITE_STORAGE);
+            $2("testerNotice").textContent = alreadyPro ? "\uC774\uBBF8 Pro\uB97C \uC0AC\uC6A9 \uC911\uC778 \uACC4\uC815\uC785\uB2C8\uB2E4." : invalid ? "\uB9CC\uB8CC\uB418\uC5C8\uAC70\uB098 \uC0AC\uC6A9\uB41C \uD14C\uC2A4\uD130 \uB9C1\uD06C\uC785\uB2C8\uB2E4. \uC0C8 \uB9C1\uD06C\uB97C \uC694\uCCAD\uD574 \uC8FC\uC138\uC694." : "Pro \uB4F1\uB85D\uC744 \uC644\uB8CC\uD558\uC9C0 \uBABB\uD588\uC5B4\uC694. \uC5F0\uACB0\uC744 \uD655\uC778\uD558\uACE0 \uB2E4\uC2DC \uC5F4\uC5B4\uC8FC\uC138\uC694.";
           }
         }
         await refresh();
@@ -8489,6 +8498,11 @@ Option 2: Install and provide the "ws" package:
   // site/app-src.js
   var desktopInvite = legacyInviteRedirect(location, navigator);
   if (desktopInvite) location.replace(desktopInvite);
+  var enrollmentPage = !desktopInvite && (new URLSearchParams(location.search).get("enroll") === "web" || Boolean(readTesterToken(location.hash)) || sessionStorage.getItem("clipbridge-enrollment-page") === "1");
+  if (enrollmentPage) {
+    document.body.classList.add("enrollment-page");
+    sessionStorage.setItem("clipbridge-enrollment-page", "1");
+  }
   var SUPABASE_URL = "https://mlhnaizofrknrydaxpuo.supabase.co";
   var SUPABASE_KEY = "sb_publishable_PyeNPMJ28i0t-8iBhcvTAQ_T1Hgin5K";
   var $ = (selector) => document.querySelector(selector);
@@ -8700,10 +8714,10 @@ Option 2: Install and provide the "ws" package:
   });
   async function initialize() {
     if (desktopInvite) return;
-    if (new URLSearchParams(location.search).get("enroll") === "web") {
+    if (enrollmentPage) {
       document.title = "\uD14C\uC2A4\uD130 \uB4F1\uB85D \xB7 Clipbridge";
-      document.querySelector("#loginView .kicker").textContent = "\uD14C\uC2A4\uD130 \uB4F1\uB85D";
-      document.querySelector("#loginView h1").textContent = "\uACC4\uC815\uC5D0 Pro \uB4F1\uB85D\uD558\uAE30";
+      document.querySelector("#loginView .kicker").textContent = "Clipbridge Pro \xB7 \uD14C\uC2A4\uD130 \uCD08\uB300";
+      document.querySelector("#loginView h1").textContent = "\uD14C\uC2A4\uD130\uB85C \uCC38\uC5EC\uD558\uAE30";
       document.querySelector("#loginView > div > p:last-child").textContent = "\uCD08\uB300\uBC1B\uC740 \uACC4\uC815\uC73C\uB85C \uB85C\uADF8\uC778\uD558\uC138\uC694. \uB4F1\uB85D\uB41C Pro \uAD8C\uD55C\uC740 PC \uC571\uC5D0\uC11C\uB3C4 \uC0AC\uC6A9\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4.";
     }
     state.deviceId = getDeviceId();
@@ -8734,6 +8748,7 @@ Option 2: Install and provide the "ws" package:
         }), 0);
       }
       if (event === "SIGNED_OUT") {
+        sessionStorage.removeItem("clipbridge-enrollment-page");
         legalConsent.reset();
         accountMenu.stop();
         friendUI.stop();

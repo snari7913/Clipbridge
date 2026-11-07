@@ -48,6 +48,7 @@ try {
   assert.equal(competingClaims.filter((result) => result.error === 'invalid_code').length, 1);
   console.log('Concurrent redemption: exactly one device accepted.');
   const betaToken = run('psql', [...connection, '-c', `
+    update public.pro_entitlements set status='revoked' where user_id in ('00000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000003');
     update auth.users set email_confirmed_at=now() where id='00000000-0000-4000-8000-000000000001';
     set request.jwt.claim.sub = '00000000-0000-4000-8000-000000000001';
     set role authenticated;
@@ -65,6 +66,24 @@ try {
   assert.equal(betaClaims.filter(result => result.status==='fulfilled' && result.value.pro).length,1);
   assert.equal(betaClaims.filter(result => result.status==='rejected' && result.reason.message.includes('invite_used')).length,1);
   console.log('Concurrent beta redemption: exactly one account accepted.');
+  const accountTokens = JSON.parse(run('psql', [...connection, '-c', `
+    update public.pro_entitlements set status='revoked' where user_id='00000000-0000-4000-8000-000000000004';
+    set request.jwt.claim.sub='00000000-0000-4000-8000-000000000001';
+    set role authenticated;
+    select jsonb_build_array(public.create_tester_invite()->>'token',public.create_tester_invite()->>'token');
+  `],true).trim());
+  const sameAccount = await Promise.allSettled(accountTokens.map(async token => {
+    const {stdout}=await promisify(execFile)(bin?join(bin,'psql'):'psql',[...connection,'-c',`
+      set request.jwt.claim.sub='00000000-0000-4000-8000-000000000004';
+      set role authenticated;
+      select public.redeem_tester_invite('${token}');
+    `],{timeout:30000});return JSON.parse(stdout.trim());
+  }));
+  assert.equal(sameAccount.filter(result=>result.status==='fulfilled'&&result.value.pro).length,1);
+  assert.equal(sameAccount.filter(result=>result.status==='rejected'&&result.reason.message.includes('already_pro')).length,1);
+  const unused=run('psql',[...connection,'-c',`select count(*) from public.beta_tester_invites where token_hash in (encode(sha256(convert_to('${accountTokens[0]}','UTF8')),'hex'),encode(sha256(convert_to('${accountTokens[1]}','UTF8')),'hex')) and redeemed_by is null;`],true).trim();
+  assert.equal(unused,'1');
+  console.log('Concurrent same-account enrollment: exactly one registration; the other invitation stays unused.');
   console.log('Friend connection SQL integration checks passed.');
 } finally {
   if (started) run('pg_ctl', ['-D', data, '-m', 'immediate', 'stop']);

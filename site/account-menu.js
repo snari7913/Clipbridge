@@ -100,6 +100,14 @@ export function setupAccountMenu({ client, root = document, storage = sessionSto
         $('testerNotice').classList.remove('hidden');
         $('testerNotice').textContent = 'Pro 등록 중…';
         try {
+          const existing = await rpc('get_account_access');
+          if (current !== generation) return;
+          if (existing.pro === true) {
+            storage.removeItem(INVITE_STORAGE);
+            $('testerNotice').textContent = '이미 Pro를 사용 중인 계정입니다.';
+            render(existing);
+            return;
+          }
           const access = await rpc('redeem_tester_invite', { p_token: pending });
           if (current !== generation) return;
           storage.removeItem(INVITE_STORAGE);
@@ -108,9 +116,10 @@ export function setupAccountMenu({ client, root = document, storage = sessionSto
         } catch (error) {
           if (current !== generation) return;
           const message = error.message || String(error);
+          const alreadyPro = /already_pro/.test(message);
           const invalid = /invite_(used|expired)|invalid_invite/.test(message);
-          if (invalid) storage.removeItem(INVITE_STORAGE);
-          $('testerNotice').textContent = invalid ? '만료되었거나 사용된 테스터 링크입니다. 새 링크를 요청해 주세요.' : 'Pro 등록을 완료하지 못했어요. 연결을 확인하고 다시 열어주세요.';
+          if (invalid || alreadyPro) storage.removeItem(INVITE_STORAGE);
+          $('testerNotice').textContent = alreadyPro ? '이미 Pro를 사용 중인 계정입니다.' : invalid ? '만료되었거나 사용된 테스터 링크입니다. 새 링크를 요청해 주세요.' : 'Pro 등록을 완료하지 못했어요. 연결을 확인하고 다시 열어주세요.';
         }
       }
       await refresh();

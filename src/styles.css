@@ -260,3 +260,8 @@ body {
 .menu-logout { display: block; width: 100%; margin-top: 22px; padding: 11px 16px; border: 1px solid #d1dcd5; border-radius: 999px; background: #ffffff9c; color: #5a6961; font: inherit; font-size: 12px; cursor: pointer; }
 .menu-logout:hover { background: #fff; color: #243b30; }
 .menu-logout:focus-visible { outline: 3px solid #23a38d; outline-offset: 3px; }
+/* Rounded controls on the desktop registration and account views. */
+.auth-panel, .file-transfer, .friend-panel, .received-file { border-radius: 24px; }
+.primary-button, .google-button, .file-button, .friend-button { border-radius: 999px; }
+.email-form input, .friend-join-form input { border-radius: 14px; }
+.controls { padding: 14px 16px; border: 1px solid #dbe4dd; border-radius: 20px; background: #ffffff61; }
