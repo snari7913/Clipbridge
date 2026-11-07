@@ -22,9 +22,9 @@ function fixture(t, { visible = true, status = 'ready', expired = false, pro = t
     }] : []);
     throw new Error(`Unexpected network request: ${url.origin}${url.pathname}`);
   });
-  return { calls, request: (action) => handler(new Request('http://localhost/api/files', {
+  return { calls, request: (action, extra = {}) => handler(new Request('http://localhost/api/files', {
     method: 'POST', headers: { authorization: `Bearer ${'test-token-'.repeat(5)}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ action, transferId }),
+    body: JSON.stringify({ action, transferId, ...extra }),
   })) };
 }
 
@@ -66,5 +66,16 @@ test('a free account cannot initiate an upload or access storage signing', async
   const response = await api.request('initiate');
   assert.equal(response.status,403);
   assert.equal((await response.json()).error,'pro_required');
+  assert.equal(api.calls.includes('/rest/v1/file_transfers'),false);
+});
+
+
+test('invalid file recipients are rejected before storing transfer metadata', async (t) => {
+  const api=fixture(t);
+  for(const targetDeviceId of ['', ' ', 'x'.repeat(201), {}]) {
+    const response=await api.request('initiate',{targetDeviceId});
+    assert.equal(response.status,400);
+    assert.equal((await response.json()).error,'invalid_request');
+  }
   assert.equal(api.calls.includes('/rest/v1/file_transfers'),false);
 });

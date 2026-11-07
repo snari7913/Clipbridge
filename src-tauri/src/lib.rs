@@ -307,6 +307,7 @@ async fn choose_and_upload_file(
     app: AppHandle,
     access_token: String,
     sender_device_id: String,
+    target_device_id: Option<String>,
 ) -> Result<Option<FileTransferResult>, String> {
     let parent = app.get_webview_window("main");
     let path = tauri::async_runtime::spawn_blocking(move || {
@@ -337,7 +338,7 @@ async fn choose_and_upload_file(
         "fileName": file_name,
         "mimeType": mime_type,
         "sizeBytes": size,
-        "senderDeviceId": sender_device_id,
+        "senderDeviceId": sender_device_id, "targetDeviceId": target_device_id,
     })).await?;
     let upload: InitiateResponse = initiate.json().await.map_err(|error| error.to_string())?;
     if upload.part_size != 64 * 1024 * 1024

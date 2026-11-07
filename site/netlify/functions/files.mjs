@@ -118,6 +118,7 @@ export default async (request) => {
     const client = createR2Client(config);
 
     if (body.action === 'initiate') {
+      if (body.targetDeviceId != null && (typeof body.targetDeviceId !== 'string' || !body.targetDeviceId.trim() || body.targetDeviceId.length > 200)) throw new Error('invalid_request');
       const file = validateFile(body);
       const transferId = crypto.randomUUID();
       const objectKey = `${user.id}/${transferId}`;
@@ -129,6 +130,7 @@ export default async (request) => {
         mime_type: file.mimeType,
         size_bytes: file.sizeBytes,
         sender_device_id: typeof body.senderDeviceId === 'string' ? body.senderDeviceId.slice(0, 200) : null,
+        target_device_id: body.targetDeviceId || null,
       });
       try {
         const multipart = await beginMultipart({

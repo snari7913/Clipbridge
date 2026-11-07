@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://*.supabase.co wss://*.supabase.co; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:" />
     <title>Clipbridge</title>
+    <link rel="stylesheet" href="renderer.bundle.css" />
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
@@ -21,7 +22,7 @@
             <strong id="menuAccountEmail">내 계정</strong><span id="accountRole">계정 확인 중</span>
             <button id="issueTesterLink" class="friend-button hidden" type="button">테스터 링크 발급</button>
             <div id="testerInviteResult" class="hidden"><label for="testerInviteUrl">테스터 초대 링크</label><input id="testerInviteUrl" readonly /><button id="copyTesterLink" class="friend-button secondary" type="button">링크 복사</button></div>
-            <nav class="drawer-links"><button type="button" data-legal="terms">서비스 이용약관</button><button type="button" data-legal="privacy">개인정보처리방침</button></nav><button id="logoutButton" class="menu-logout" type="button">로그아웃</button><p id="accountMenuMessage" role="status" aria-live="polite"></p>
+            <button id="changeDeviceButton" class="friend-button secondary" type="button">연결 기기 변경</button><nav class="drawer-links"><button type="button" data-legal="terms">서비스 이용약관</button><button type="button" data-legal="privacy">개인정보처리방침</button></nav><button id="logoutButton" class="menu-logout" type="button">로그아웃</button><p id="accountMenuMessage" role="status" aria-live="polite"></p>
           </div>
         </details>
         <img class="mark" src="assets/clipbridge-icon.png" alt="" aria-hidden="true" />
@@ -120,16 +121,6 @@
       </section>
     </main>
 
-    <dialog id="targetDialog" class="target-dialog">
-      <form method="dialog" class="target-sheet">
-        <div class="target-heading">
-          <p>클립보드가 준비됐어요</p>
-          <h2>어떤 기기에 붙여넣을까요?</h2>
-        </div>
-        <div id="targetOptions" class="target-options"></div>
-        <button class="target-cancel" value="cancel" type="submit">이번 복사는 보내지 않기</button>
-      </form>
-    </dialog>
     <script src="renderer.bundle.js"></script>
   </body>
 </html>

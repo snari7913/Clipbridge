@@ -21,23 +21,6 @@ button { cursor: pointer; }
   user-select: none;
 }
 button, input, label { -webkit-app-region: no-drag; }
-.target-dialog { width: min(680px, calc(100% - 40px)); padding: 0; border: 0; background: transparent; color: inherit; }
-.target-dialog::backdrop { background: rgba(23, 33, 43, .58); backdrop-filter: blur(5px); }
-.target-sheet { padding: 34px 34px 26px; background: #f8faf8; border: 1px solid #aeb9b7; box-shadow: 12px 12px 0 rgba(18, 143, 131, .42); }
-.target-heading { text-align: center; }
-.target-heading p { margin: 0 0 6px; color: #168f83; font-size: 12px; }
-.target-heading h2 { margin: 0; font-size: 25px; font-weight: 550; letter-spacing: -.035em; }
-.target-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 22px; margin: 30px 0 24px; }
-.target-device { display: flex; min-width: 0; flex-direction: column; align-items: center; gap: 7px; padding: 20px 12px; border: 0; border-radius: 999px 999px 28px 28px; background: #e6ece9; color: #17212b; }
-.target-device:hover, .target-device:focus-visible { background: #d8f3ee; outline: 3px solid rgba(35,181,165,.35); outline-offset: 3px; }
-.target-device-icon { position: relative; display: block; width: 82px; height: 55px; margin-bottom: 8px; border: 3px solid currentColor; border-radius: 6px; background: white; }
-.target-device-icon::after { content: ""; position: absolute; left: -9px; right: -9px; bottom: -9px; height: 5px; border-radius: 5px; background: currentColor; }
-.target-device.mobile .target-device-icon { width: 39px; height: 68px; border-radius: 10px; }
-.target-device.mobile .target-device-icon::after { display: none; }
-.target-device strong { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 550; }
-.target-device small { color: #667478; font-size: 12px; }
-.target-device em { margin-top: 5px; color: #08675d; font-size: 12px; font-style: normal; }
-.target-cancel { display: block; margin: 0 auto; padding: 8px 12px; border: 0; background: transparent; color: #667478; font-size: 12px; }
 .hidden { display: none !important; }
 .update-banner { display: flex; align-items: center; gap: 18px; margin: 34px 56px -20px; padding: 13px 14px 13px 18px; border: 1px solid #8bcfc5; background: #e5f7f3; color: #173b37; }
 .update-banner span { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 2px; }
@@ -224,22 +207,20 @@ body {
               radial-gradient(ellipse at 96% 72%, #e7edf3 0, transparent 46%), #f4f6f3;
 }
 
-.auth-panel, .file-transfer, .target-sheet {
+.auth-panel, .file-transfer {
   border: 1px solid #d5dfda; border-radius: 22px; background: #f9fcfa;
   box-shadow: 0 8px 28px #233f3510, inset 0 1px 0 #fff;
 }
 .friend-panel, .received-file { border-color: #d3dfd8; background: #f7faf8; border-radius: 16px; }
-.target-dialog { border-radius: 24px; }
-.target-sheet { border-radius: 24px; }
 .update-banner { border-radius: 16px; box-shadow: 0 4px 16px #225b4c0a; }
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .auth-panel, .file-transfer, .target-sheet {
+  .auth-panel, .file-transfer {
     background: rgba(255,255,255,.67); border-color: rgba(255,255,255,.92);
     backdrop-filter: blur(14px) saturate(115%); -webkit-backdrop-filter: blur(14px) saturate(115%);
   }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .auth-panel, .file-transfer, .target-sheet { background: #f9fcfa; border-color: #d5dfda; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .auth-panel, .file-transfer { background: #f9fcfa; border-color: #d5dfda; backdrop-filter: none; -webkit-backdrop-filter: none; }
 }
 
 /* SVG check marks retain native checkbox semantics and keyboard operation. */

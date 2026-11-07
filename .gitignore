@@ -12,3 +12,5 @@ src/renderer.bundle.js
 # Local Netlify folder
 .netlify
 __pycache__/
+
+src/renderer.bundle.css

@@ -129,3 +129,9 @@ GitHub에서 자동 업데이트를 배포하려면 같은 개인 키를 저장�
 ### 가입 약관 동의 (0.5.1)
 
 `supabase/legal-consent.sql`을 적용합니다. Google 로그인과 이메일 코드 발급 전에 이용약관 및 개인정보 수집·이용 동의를 받습니다. 로그인 후 서버에서 최신 동의 내역을 확인하고, 누락된 경우 동의 후 동기화를 시작합니다. 기존 계정도 이번 버전에서 한 번 동의합니다. 동의 버전(`2026-10-30`)과 서버 시각은 `legal_consents`에 계정별로 보관하며 직접 조회·쓰기는 차단됩니다. 공개 정책을 변경할 때 `site/legal-content.js`의 앱 내 전문도 함께 갱신합니다.
+
+### One-to-one account device selection (0.5.8)
+
+Apply `supabase/device-selection.sql` before deploying the web/API and desktop app. It adds server-controlled reciprocal device pairs and optional file recipient metadata. A single available peer connects automatically. If additional devices join before a pair is confirmed, the clients pause transfer and ask the user to choose one peer. Explicit selection updates both ends atomically and releases their previous partners; PC-to-PC connections remain supported. The menu can reopen the selector. Selection updates use the account's private broadcast channel plus periodic recovery, and file recovery filters both sender and recipient. Cross-account temporary-code connections keep their existing explicit peer.
+
+The renderer build emits `src/renderer.bundle.css` and `site/app/app.bundle.css` from the shared selection stylesheet. Both HTML entry points must load these assets.

@@ -63,6 +63,7 @@ create table if not exists public.file_transfers (
   size_bytes bigint not null check (size_bytes between 1 and 2147483648),
   status text not null default 'uploading' check (status in ('uploading', 'ready', 'failed', 'expired')),
   sender_device_id text,
+  target_device_id text,
   expires_at timestamptz not null default (now() + interval '24 hours'),
   created_at timestamptz not null default now(),
   completed_at timestamptz,

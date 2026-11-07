@@ -1,3 +1,5 @@
+import '../site/device-selection.css';
+import { setupDeviceSelection } from '../site/device-selection.js';
 import { setupLegalConsent } from '../site/legal-consent.js';
 import { createClient } from '../node_modules/@supabase/supabase-js/dist/module/index.js';
 import { invoke } from '@tauri-apps/api/core';
@@ -33,7 +35,7 @@ const clipBridge = {
   },
   setSync: (enabled) => invoke('set_sync', { enabled }),
   applyRemoteText: (text) => invoke('apply_remote_text', { text }),
-  chooseAndUploadFile: (accessToken, senderDeviceId) => invoke('choose_and_upload_file', { accessToken, senderDeviceId }),
+  chooseAndUploadFile: (accessToken, senderDeviceId, targetDeviceId) => invoke('choose_and_upload_file', { accessToken, senderDeviceId, targetDeviceId }),
   downloadTransfer: (accessToken, transferId) => invoke('download_transfer', { accessToken, transferId }),
   logEvent: (event, details = {}) => invoke('log_event', { event, details }),
   onLocalClipboard: (callback) => listen('clipboard-local-change', (event) => callback(event.payload)),
@@ -44,6 +46,7 @@ const $ = (selector) => document.querySelector(selector);
 const state = { supabase: null, session: null, channel: null, device: null, enabled: true, seenIds: new Set(), peers: [], pending: new Map(), reconnectTimer: null, update: null, friend: null };
 let channelGeneration = 0;
 let friendUI;
+let devicePicker;
 let accountMenu;
 let legalConsent;
 const authCallbacks = new Set();
@@ -184,31 +187,30 @@ function updatePresenceStatus() {
     if (peer.deviceId && peer.deviceId !== state.device.id && (!state.friend || peer.deviceId === state.friend.peer_device_id)) unique.set(peer.deviceId, peer);
   }
   state.peers = [...unique.values()];
-  const otherDevices = state.peers.length;
+  devicePicker?.setPeers(state.friend ? [] : state.peers);
+  renderConnectionStatus();
+}
+function renderConnectionStatus() {
+  const otherDevices = state.friend ? state.peers.length : (devicePicker?.current() ? 1 : 0);
+  $('#changeDeviceButton').disabled = Boolean(state.friend) || !state.peers.length;
   friendUI?.setPeerConnected(otherDevices > 0);
   if (otherDevices > 0) {
     setBadge('연결됨', true);
-    $('#peerCount').textContent = state.friend ? '기기와 연결됐어요' : `다른 기기 ${otherDevices}대 연결됨`;
+    $('#peerCount').textContent = state.friend ? '기기와 연결됐어요' : `${devicePicker.current().deviceName || '선택한 기기'}와 연결됨`;
     $('#syncStatus').textContent = state.friend ? '기기와 연결됐어요' : '클립보드 연결됨';
     $('#lastActivity').textContent = '복사할 내용을 기다리는 중…';
   } else {
     setBadge('연결 중…');
-    $('#peerCount').textContent = '다른 기기를 기다리는 중';
+    $('#peerCount').textContent = state.peers.length ? '연결할 기기를 선택해 주세요' : '다른 기기를 기다리는 중';
     $('#syncStatus').textContent = '다른 기기를 기다리는 중';
     $('#lastActivity').textContent = '클립보드 대기 중…';
   }
 }
 
-function platformLabel(peer) {
-  if (peer.type === 'mobile') return peer.platform === 'ios' ? 'iPhone' : '모바일';
-  if (peer.platform === 'darwin') return peer.model || 'Mac';
-  if (peer.platform === 'win32') return peer.model || 'Windows PC';
-  return peer.model || peer.platform || '기기';
-}
-
 async function sendClipboard(text, targetDeviceId) {
   const channel = state.channel;
   if (!channel || !state.session || !state.enabled) return;
+  if (!state.friend && devicePicker.current()?.deviceId !== targetDeviceId) return;
   const id = crypto.randomUUID();
   rememberId(id);
   const payload = {
@@ -217,10 +219,11 @@ async function sendClipboard(text, targetDeviceId) {
     deviceName: state.device.name,
     createdAt: new Date().toISOString(),
   };
-  state.pending.set(id, { attempts: 0, acknowledged: false });
+  state.pending.set(id, { attempts: 0, acknowledged: false, targetDeviceId });
 
   for (let attempt = 1; attempt <= 3; attempt += 1) {
     const pending = state.pending.get(id);
+    if (!state.friend && devicePicker.current()?.deviceId !== targetDeviceId) break;
     if (!pending || pending.acknowledged || state.channel !== channel || !state.enabled) break;
     pending.attempts = attempt;
     const status = await channel.send({ type: 'broadcast', event: 'clipboard', payload }).catch(() => 'error');
@@ -242,32 +245,17 @@ async function sendClipboard(text, targetDeviceId) {
   setTimeout(() => state.pending.delete(id), 30_000);
 }
 
-function chooseTarget(text, peers) {
-  const options = $('#targetOptions');
-  options.replaceChildren();
-  for (const peer of peers) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = `target-device ${peer.type === 'mobile' ? 'mobile' : ''}`;
-
-    const icon = document.createElement('span');
-    icon.className = 'target-device-icon';
-    icon.setAttribute('aria-hidden', 'true');
-    const name = document.createElement('strong');
-    name.textContent = peer.deviceName || platformLabel(peer);
-    const model = document.createElement('small');
-    model.textContent = platformLabel(peer);
-    const action = document.createElement('em');
-    action.textContent = '이 기기로 보낼게요';
-    button.append(icon, name, model, action);
-    button.addEventListener('click', async () => {
-      $('#targetDialog').close();
-      await sendClipboard(text, peer.deviceId);
-    });
-    options.append(button);
-  }
-  if (!$('#targetDialog').open) $('#targetDialog').showModal();
+async function recoverSelectedFile(peer) {
+  if (!peer || state.friend || !state.session) return;
+  const generation = channelGeneration;
+  const { data } = await state.supabase.from('file_transfers')
+    .select('id,file_name,mime_type,size_bytes,expires_at,sender_device_id,target_device_id')
+    .eq('sender_device_id',peer.deviceId).eq('target_device_id',state.device.id)
+    .eq('status','ready').gt('expires_at',new Date().toISOString())
+    .order('created_at',{ascending:false}).limit(1);
+  if (generation === channelGeneration && devicePicker.current()?.deviceId === peer.deviceId && data?.[0]) showReceivedFile(data[0],peer.deviceName || '선택한 기기');
 }
+$('#changeDeviceButton').addEventListener('click', () => devicePicker?.open());
 
 async function openAccountChannel(session) {
   const generation = ++channelGeneration;
@@ -275,9 +263,12 @@ async function openAccountChannel(session) {
   const previous = state.channel;
   state.channel = null;
   state.peers = [];
+  devicePicker.stop();
   await clipBridge.setSync(false);
   if (previous) await state.supabase.removeChannel(previous);
   await state.supabase.realtime.setAuth(session.access_token);
+  if (generation !== channelGeneration || !state.session) return;
+  if (!state.friend) await devicePicker.start();
   if (generation !== channelGeneration || !state.session) return;
   const friend = state.friend;
   const topic = friend ? `friend:${friend.id}` : `account:${session.user.id}`;
@@ -287,10 +278,12 @@ async function openAccountChannel(session) {
   state.channel = channel;
 
   channel
+    .on('broadcast', { event: 'device-pair-changed' }, ({payload}) => { if (!friend && state.channel === channel && (!Array.isArray(payload?.deviceIds) || payload.deviceIds.includes(state.device.id))) void devicePicker.changed(); })
     .on('broadcast', { event: 'clipboard' }, async ({ payload }) => {
       if (state.channel !== channel || !validClipboardPayload(payload)) return;
       if (!state.enabled || payload.deviceId === state.device.id) return;
       if (friend && payload.deviceId !== friend.peer_device_id) return;
+      if (!friend && !devicePicker.accepts(payload)) return;
       if (payload.targetDeviceId && payload.targetDeviceId !== state.device.id) return;
       if (state.seenIds.has(payload.id)) {
         await channel.send({
@@ -323,10 +316,10 @@ async function openAccountChannel(session) {
       if (!payload || state.channel !== channel) return;
       if (payload.targetDeviceId !== state.device.id) return;
       const pending = state.pending.get(payload.id);
-      if (!pending) return;
+      if (!pending || payload.deviceId !== pending.targetDeviceId) return;
       pending.acknowledged = true;
       $('#lastActivity').textContent = payload.copied === false
-        ? '휴대폰에 도착했습니다. 휴대폰에서 카드를 눌러 복사하세요.'
+        ? '선택한 기기에 도착했습니다. 해당 화면의 카드를 눌러 복사하세요.'
         : '다른 기기의 클립보드에 도착했습니다.';
       logEvent('clipboard-acknowledged', { id: payload.id, by: payload.deviceId });
     })
@@ -334,6 +327,7 @@ async function openAccountChannel(session) {
       if (!state.enabled || state.channel !== channel || !payload?.transfer?.id) return;
       if (payload.deviceId === state.device.id) return;
       if (friend && payload.deviceId !== friend.peer_device_id) return;
+      if (!friend && !devicePicker.accepts(payload)) return;
       if (payload.targetDeviceId && payload.targetDeviceId !== state.device.id) return;
       showReceivedFile(payload.transfer, payload.deviceName);
       $('#lastActivity').textContent = `${payload.deviceName}에서 파일을 보냈습니다.`;
@@ -359,7 +353,7 @@ async function openAccountChannel(session) {
         $('#syncStatus').textContent = '다른 기기를 기다리는 중';
         $('#lastActivity').textContent = '클립보드 대기 중…';
         if (generation !== channelGeneration) return;
-        await clipBridge.setSync(state.enabled);
+        await clipBridge.setSync(state.enabled && (Boolean(friend) || Boolean(devicePicker.current())));
         updatePresenceStatus();
         if (friend) {
           const { data: transfers } = await state.supabase.rpc('get_friend_files', {
@@ -368,12 +362,6 @@ async function openAccountChannel(session) {
           if (generation === channelGeneration && transfers?.[0]) showReceivedFile(transfers[0], '연결한 기기');
           return;
         }
-        const { data: transfers } = await state.supabase.from('file_transfers')
-          .select('id,file_name,mime_type,size_bytes,expires_at')
-          .eq('status', 'ready').gt('expires_at', new Date().toISOString())
-          .neq('sender_device_id', state.device.id)
-          .order('created_at', { ascending: false }).limit(1);
-        if (generation === channelGeneration && transfers?.[0]) showReceivedFile(transfers[0]);
       } else if (['CHANNEL_ERROR', 'TIMED_OUT', 'CLOSED'].includes(status)) {
         await clipBridge.setSync(false);
         setBadge('채널 연결 실패');
@@ -459,7 +447,7 @@ $('#googleLoginButton').addEventListener('click', async () => {
 
 $('#syncToggle').addEventListener('change', async (event) => {
   state.enabled = event.target.checked;
-  await clipBridge.setSync(state.enabled && state.channel?.state === 'joined');
+  await clipBridge.setSync(state.enabled && state.channel?.state === 'joined' && (Boolean(state.friend) || Boolean(devicePicker.current())));
   if (state.channel?.state === 'joined') {
     await state.channel.track({
       deviceId: state.device.id, deviceName: state.device.name, model: state.device.model,
@@ -483,6 +471,8 @@ $('#logoutButton').addEventListener('click', async () => {
   state.pending.clear();
   await invoke('set_access_token', { token: null });
   await clipBridge.setSync(false);
+  await devicePicker.release().catch(() => {});
+  devicePicker.stop();
   if (state.channel) await state.supabase.removeChannel(state.channel);
   await state.supabase.auth.signOut();
   location.reload();
@@ -500,12 +490,14 @@ $('#sendFileButton').addEventListener('click', async () => {
     if (!await accountMenu.canSendFiles()) throw new Error('파일 보내기는 Clipbridge Pro 계정에서 사용할 수 있어요.');
     const channel = state.channel;
     const friend = state.friend;
-    const transfer = await clipBridge.chooseAndUploadFile(data.session.access_token, state.device.id);
+    const targetDeviceId = friend?.peer_device_id || devicePicker.current()?.deviceId;
+    if (!targetDeviceId) throw new Error('먼저 연결할 기기를 선택해 주세요.');
+    const transfer = await clipBridge.chooseAndUploadFile(data.session.access_token, state.device.id, friend ? null : targetDeviceId);
     if (!transfer) {
       $('#fileTransferStatus').textContent = '파일 선택을 취소했습니다.';
       return;
     }
-    if (state.channel !== channel || !state.session) throw new Error('연결이 변경됐습니다. 파일은 업로드됐지만 전송 알림을 보내지 못했어요.');
+    if (state.channel !== channel || !state.session || (!friend && devicePicker.current()?.deviceId !== targetDeviceId)) throw new Error('연결이 변경됐습니다. 파일은 업로드됐지만 전송 알림을 보내지 못했어요.');
     if (friend) {
       const { error: shareError } = await state.supabase.rpc('share_friend_file', {
         p_connection_id: friend.id, p_device_id: state.device.id, p_transfer_id: transfer.id,
@@ -518,6 +510,7 @@ $('#sendFileButton').addEventListener('click', async () => {
       event: 'file-ready',
       payload: {
         transfer,
+        targetDeviceId,
         deviceId: state.device.id,
         deviceName: state.device.name,
         createdAt: new Date().toISOString(),
@@ -562,16 +555,9 @@ clipBridge.onFileProgress(({ uploadedBytes, totalBytes }) => {
 
 clipBridge.onLocalClipboard(async ({ text }) => {
   if (!state.enabled || !state.channel) return;
-  const recipients = state.peers.filter((peer) => peer.canReceive !== false);
-  if (recipients.length === 0) {
-    // Presence may briefly be stale even while another client is subscribed.
-    // Broadcast anyway so clipboard delivery never depends on the device list.
-    await sendClipboard(text, null);
-  } else if (recipients.length === 1) {
-    await sendClipboard(text, recipients[0].deviceId);
-  } else {
-    chooseTarget(text, recipients);
-  }
+  const target = state.friend?.peer_device_id || devicePicker.current()?.deviceId;
+  if (!target) { $('#lastActivity').textContent = '연결할 기기를 선택해 주세요.'; return; }
+  await sendClipboard(text, target);
 });
 
 async function initialize() {
@@ -590,6 +576,15 @@ async function initialize() {
   });
   legalConsent = setupLegalConsent({ client: state.supabase });
   accountMenu = setupAccountMenu({ client: state.supabase });
+  devicePicker = setupDeviceSelection({ client:state.supabase, deviceId:state.device.id, deviceType:'desktop',
+    onChange: peer => {
+      state.pending.clear(); state.latestFile = null; $('#receivedFile').classList.add('hidden');
+      clipBridge.setSync(state.enabled && Boolean(peer) && state.channel?.state === 'joined').catch(() => {});
+      renderConnectionStatus();
+      if (peer) recoverSelectedFile(peer).catch(() => {});
+    },
+    onChanged: async deviceIds => { await state.channel?.send({type:'broadcast',event:'device-pair-changed',payload:{deviceIds}}).catch(() => {}); },
+  });
   friendUI = setupFriendConnection({
     client: state.supabase, deviceId: state.device.id,
     onConnectionChange: async (connection) => {
@@ -600,7 +595,7 @@ async function initialize() {
       $('#fileTransferStatus').textContent = connection
         ? '연결한 기기로 파일을 보냅니다. 상대는 연결 중에 다운로드할 수 있어요.'
         : '파일은 계정 전용 저장소에 24시간 보관됩니다.';
-      $('#targetDialog').close();
+      if (connection) await devicePicker.release().catch(() => {});
       if (state.session) await openAccountChannel(state.session);
     },
   });
@@ -609,6 +604,7 @@ async function initialize() {
   state.supabase.auth.onAuthStateChange((event, session) => {
     if (event === 'SIGNED_OUT') {
       legalConsent.reset();
+      devicePicker.stop();
       accountMenu.stop();
       friendUI.stop();
       state.friend = null;
@@ -641,7 +637,7 @@ async function initialize() {
 initialize().catch((error) => showMessage(`앱을 시작하지 못했습니다: ${error.message}`, true));
 
 window.addEventListener('online', () => { recoverConnection(); void updateMonitor.request(); });
-listen('app-resumed', () => { recoverConnection(); void updateMonitor.request(); }).catch(() => {});
+listen('app-resumed', () => { recoverConnection(); void devicePicker?.changed(); void updateMonitor.request(); }).catch(() => {});
 window.addEventListener('focus', () => { void updateMonitor.request(); });
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') void updateMonitor.request();
