@@ -1275,6 +1275,27 @@
     }
   });
 
+  // site/ui-state.js
+  function connectionView({ enabled = true, status = "waiting", peer = null, available = 0, friend = false }) {
+    if (!enabled) return { state: "paused", badge: "\uC77C\uC2DC \uC815\uC9C0", title: "\uB3D9\uAE30\uD654\uAC00 \uAEBC\uC838 \uC788\uC5B4\uC694", help: "\uB3D9\uAE30\uD654 \uC2A4\uC704\uCE58\uB97C \uCF1C\uBA74 \uC120\uD0DD\uD55C \uAE30\uAE30\uC640 \uB2E4\uC2DC \uC5F0\uACB0\uB429\uB2C8\uB2E4." };
+    if (peer) return { state: "connected", badge: "\uC5F0\uACB0\uB428", title: `${peer.deviceName || "\uC120\uD0DD\uD55C \uAE30\uAE30"}\uC640 \uC5F0\uACB0\uB410\uC5B4\uC694`, help: friend ? "\uC784\uC2DC \uCF54\uB4DC\uB85C \uC5F0\uACB0\uD55C \uAE30\uAE30\uC640 \uC804\uC1A1\uD569\uB2C8\uB2E4." : "\uC120\uD0DD\uD55C \uAE30\uAE30\uC640 \uD14D\uC2A4\uD2B8\xB7\uD30C\uC77C\uC744 \uC8FC\uACE0\uBC1B\uC744 \uC218 \uC788\uC5B4\uC694." };
+    if (status === "error") return { state: "error", badge: "\uC5F0\uACB0 \uC624\uB958", title: "\uC5F0\uACB0 \uC0C1\uD0DC\uB97C \uD655\uC778\uD558\uC9C0 \uBABB\uD588\uC5B4\uC694", help: "\uC778\uD130\uB137 \uC5F0\uACB0\uC744 \uD655\uC778\uD55C \uB4A4 \uB2E4\uC2DC \uD655\uC778\uD574 \uC8FC\uC138\uC694." };
+    if (status === "checking") return { state: "checking", badge: "\uD655\uC778 \uC911", title: "\uC5F0\uACB0 \uC0C1\uD0DC\uB97C \uD655\uC778\uD558\uACE0 \uC788\uC5B4\uC694", help: "\uC7A0\uC2DC\uB9CC \uAE30\uB2E4\uB824 \uC8FC\uC138\uC694." };
+    if (status === "peer-paused") return { state: "paused", badge: "\uC0C1\uB300 \uC77C\uC2DC \uC815\uC9C0", title: "\uC0C1\uB300 \uAE30\uAE30\uC758 \uB3D9\uAE30\uD654\uAC00 \uAEBC\uC838 \uC788\uC5B4\uC694", help: "\uC0C1\uB300 \uAE30\uAE30\uC5D0\uC11C \uB3D9\uAE30\uD654\uB97C \uCF1C\uAC70\uB098 \uB2E4\uB978 \uAE30\uAE30\uB97C \uC120\uD0DD\uD558\uC138\uC694." };
+    if (available) return { state: "selection", badge: "\uC120\uD0DD \uD544\uC694", title: "\uC5F0\uACB0\uD560 \uAE30\uAE30\uB97C \uC120\uD0DD\uD574 \uC8FC\uC138\uC694", help: "\uD55C \uBC88\uC5D0 \uC0C1\uB300 \uAE30\uAE30 \uD55C \uB300\uC640 \uC5F0\uACB0\uD560 \uC218 \uC788\uC5B4\uC694." };
+    return { state: "waiting", badge: "\uAE30\uAE30 \uB300\uAE30", title: "\uB2E4\uB978 \uAE30\uAE30\uC5D0\uC11C \uB85C\uADF8\uC778\uD574 \uC8FC\uC138\uC694", help: "\uC5F0\uACB0\uD560 PC\uB098 \uD734\uB300\uD3F0\uC5D0\uC11C\uB3C4 \uAC19\uC740 \uACC4\uC815\uC73C\uB85C \uB85C\uADF8\uC778\uD558\uBA74 \uAE30\uAE30\uAC00 \uB098\uD0C0\uB0A9\uB2C8\uB2E4." };
+  }
+  function fileLifetime(file, now = Date.now()) {
+    const expires = Date.parse(file?.expires_at || file?.expiresAt || "");
+    if (!Number.isFinite(expires)) return { expired: false, label: "\uB9CC\uB8CC \uC2DC\uAC01 \uD655\uC778 \uC911" };
+    const remaining = expires - now;
+    if (remaining <= 0) return { expired: true, label: "\uBCF4\uAD00 \uAE30\uAC04\uC774 \uB9CC\uB8CC\uB410\uC5B4\uC694" };
+    const minutes = Math.ceil(remaining / 6e4), hours = Math.floor(minutes / 60), rest = minutes % 60;
+    const duration = hours ? `${hours}\uC2DC\uAC04${rest ? ` ${rest}\uBD84` : ""}` : `${minutes}\uBD84`;
+    const until = new Intl.DateTimeFormat("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(expires));
+    return { expired: false, label: `${duration} \uB0A8\uC74C \xB7 ${until}\uAE4C\uC9C0` };
+  }
+
   // site/device-selection.js
   var COMPUTER = '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="7" y="8" width="34" height="25" rx="4"/><path d="M17 41h14m-7-8v8"/></svg>';
   var PHONE = '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="13" y="4" width="22" height="40" rx="5"/><path d="M21 9h6m-4 29h2"/></svg>';
@@ -1295,6 +1316,7 @@
     return "\uC5F0\uACB0\uD560 \uC218 \uC788\uB294 \uAE30\uAE30\uAC00 \uC5EC\uB7EC \uB300 \uC788\uC5B4\uC694.";
   }
   function setupDeviceSelection({ client, deviceId, deviceType, root = document, onChange = () => {
+  }, onStatus = () => {
   }, onChanged = async () => {
   } }) {
     const dialog = root.createElement("dialog");
@@ -1416,6 +1438,7 @@
         }
       } finally {
         checking = false;
+        onStatus();
         if (again && running) {
           again = false;
           void refresh();
@@ -1431,6 +1454,12 @@
     });
     return {
       current: () => active,
+      status() {
+        if (!running) return "idle";
+        if (!loaded) return checking ? "checking" : "error";
+        if (pair && peers.find((p) => p.deviceId === pair.peer_device_id)?.canReceive === false) return "peer-paused";
+        return active ? "connected" : peers.length ? "selection" : "waiting";
+      },
       accepts: (payload) => Boolean(running && loaded && active) && canReceiveFrom(pair, peers, payload?.deviceId, payload?.targetDeviceId, deviceId),
       setPeers(value) {
         const next = uniqueDevices(value, deviceId);
@@ -8354,9 +8383,9 @@ Option 2: Install and provide the "ws" package:
     return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
   }
   var messages = {
-    invalid_code: "\uCF54\uB4DC\uAC00 \uC62C\uBC14\uB974\uC9C0 \uC54A\uAC70\uB098 \uB9CC\uB8CC\xB7\uC0AC\uC6A9\uB410\uC5B4\uC694. \uCE5C\uAD6C\uC5D0\uAC8C \uC0C8 \uCF54\uB4DC\uB97C \uC694\uCCAD\uD558\uC138\uC694.",
+    invalid_code: "\uCF54\uB4DC\uAC00 \uC62C\uBC14\uB974\uC9C0 \uC54A\uAC70\uB098 \uB9CC\uB8CC\xB7\uC0AC\uC6A9\uB410\uC5B4\uC694. \uC0C1\uB300\uC5D0\uAC8C \uC0C8 \uCF54\uB4DC\uB97C \uC694\uCCAD\uD558\uC138\uC694.",
     own_code: "\uB0B4 \uCF54\uB4DC\uB294 \uC0AC\uC6A9\uD560 \uC218 \uC5C6\uC5B4\uC694. \uCE5C\uAD6C\uAC00 \uBC1C\uAE09\uD55C \uCF54\uB4DC\uB97C \uC785\uB825\uD558\uC138\uC694.",
-    already_connected: "\uD604\uC7AC \uCE5C\uAD6C \uC5F0\uACB0\uC744 \uD574\uC81C\uD55C \uB4A4 \uB2E4\uC2DC \uC2DC\uB3C4\uD558\uC138\uC694.",
+    already_connected: "\uD604\uC7AC \uAE30\uAE30 \uC5F0\uACB0\uC744 \uD574\uC81C\uD55C \uB4A4 \uB2E4\uC2DC \uC2DC\uB3C4\uD558\uC138\uC694.",
     rate_limited: "\uC2DC\uB3C4\uAC00 \uB108\uBB34 \uB9CE\uC544\uC694. 1\uBD84 \uB4A4\uC5D0 \uB2E4\uC2DC \uC2DC\uB3C4\uD558\uC138\uC694."
   };
   function setupFriendConnection({ client, deviceId, root = document, onConnectionChange }) {
@@ -8370,10 +8399,26 @@ Option 2: Install and provide the "ws" package:
     let busy = false;
     let refreshing = false;
     let peerConnected = false;
+    let mode = "create";
     let activeId = null;
     function message(text, error = false) {
       $2("friendMessage").textContent = text;
       $2("friendMessage").classList.toggle("is-error", error);
+    }
+    function setMode(value) {
+      mode = value;
+      render();
+    }
+    for (const [id, value] of [["friendModeCreate", "create"], ["friendModeJoin", "join"]]) {
+      $2(id)?.addEventListener("click", () => setMode(value));
+      $2(id)?.addEventListener("keydown", (event) => {
+        if (["ArrowLeft", "ArrowRight"].includes(event.key)) {
+          event.preventDefault();
+          const next = value === "create" ? "join" : "create";
+          setMode(next);
+          $2(next === "create" ? "friendModeCreate" : "friendModeJoin")?.focus?.();
+        }
+      });
     }
     function render() {
       const summary = root.querySelector("#friendSummaryStatus");
@@ -8384,6 +8429,14 @@ Option 2: Install and provide the "ws" package:
       $2("createFriendCode").disabled = busy || connected || !session;
       $2("joinFriendButton").disabled = busy || connected || !session;
       $2("friendCodeInput").disabled = busy || connected;
+      $2("friendTabs")?.classList.toggle("hidden", connected);
+      $2("friendCreatePane")?.classList.toggle("hidden", connected || mode !== "create");
+      $2("friendJoinPane")?.classList.toggle("hidden", connected || mode !== "join");
+      for (const [id, value] of [["friendModeCreate", "create"], ["friendModeJoin", "join"]]) if ($2(id)) {
+        $2(id).ariaSelected = String(mode === value);
+        $2(id).tabIndex = mode === value ? 0 : -1;
+      }
+      $2("friendDisconnect").textContent = connected ? "\uC5F0\uACB0 \uD574\uC81C" : "\uCF54\uB4DC \uCDE8\uC18C";
       $2("friendDisconnect").disabled = busy;
       $2("friendDisconnect").classList.toggle("hidden", !connection);
       $2("friendCodeDisplay").classList.toggle("hidden", !waiting || !code);
@@ -8407,7 +8460,7 @@ Option 2: Install and provide the "ws" package:
         peerConnected = false;
         code = "";
         await onConnectionChange(nextId ? next : null);
-        message(nextId ? "\uCE5C\uAD6C \uC5F0\uACB0 \uC911\u2026" : "\uCE5C\uAD6C \uC5F0\uACB0\uC774 \uD574\uC81C\uB410\uC5B4\uC694. \uB0B4 \uACC4\uC815 \uAE30\uAE30\uB85C \uB3CC\uC544\uAC11\uB2C8\uB2E4.");
+        message(nextId ? "\uAE30\uAE30 \uC5F0\uACB0 \uC911\u2026" : "\uAE30\uAE30 \uC5F0\uACB0\uC774 \uD574\uC81C\uB410\uC5B4\uC694. \uB0B4 \uACC4\uC815 \uAE30\uAE30\uB85C \uB3CC\uC544\uAC11\uB2C8\uB2E4.");
       }
       if (expired) {
         code = "";
@@ -8424,7 +8477,7 @@ Option 2: Install and provide the "ws" package:
         const next = await rpc("get_friend_connection", { p_device_id: deviceId });
         if (current === generation) await apply(next);
       } catch {
-        if (current === generation) message("\uCE5C\uAD6C \uC5F0\uACB0 \uC0C1\uD0DC\uB97C \uD655\uC778\uD558\uC9C0 \uBABB\uD588\uC5B4\uC694. \uC5F0\uACB0\uC744 \uD655\uC778\uD558\uACE0 \uB2E4\uC2DC \uC2DC\uB3C4\uD558\uC138\uC694.", true);
+        if (current === generation) message("\uAE30\uAE30 \uC5F0\uACB0 \uC0C1\uD0DC\uB97C \uD655\uC778\uD558\uC9C0 \uBABB\uD588\uC5B4\uC694. \uC5F0\uACB0\uC744 \uD655\uC778\uD558\uACE0 \uB2E4\uC2DC \uC2DC\uB3C4\uD558\uC138\uC694.", true);
       } finally {
         refreshing = false;
       }
@@ -8446,15 +8499,16 @@ Option 2: Install and provide the "ws" package:
     $2("createFriendCode").addEventListener("click", () => action(async (current) => {
       const next = await rpc("create_friend_code", { p_device_id: deviceId });
       if (current !== generation) return;
+      mode = "create";
       await apply(next);
       code = next.code;
-      message("\uC774 \uCF54\uB4DC\uB97C \uCE5C\uAD6C\uC5D0\uAC8C \uBCF4\uB0B4\uC138\uC694. \uCE5C\uAD6C\uB294 \uC790\uAE30 \uACC4\uC815\uC73C\uB85C \uB85C\uADF8\uC778\uD574 \uC785\uB825\uD558\uBA74 \uB3FC\uC694.");
+      message("\uC774 \uCF54\uB4DC\uB97C \uC0C1\uB300\uC5D0\uAC8C \uBCF4\uB0B4\uC138\uC694. \uC0C1\uB300\uB294 \uC790\uAE30 \uACC4\uC815\uC73C\uB85C \uB85C\uADF8\uC778\uD574 \uC785\uB825\uD558\uBA74 \uB3FC\uC694.");
     }));
     $2("friendJoinForm").addEventListener("submit", (event) => {
       event.preventDefault();
       const value = normalizeFriendCode($2("friendCodeInput").value);
       if (!/^[0-9A-F]{12}$/.test(value)) {
-        message("\uCE5C\uAD6C\uAC00 \uBCF4\uB0B8 12\uC790\uB9AC \uC601\uBB38\xB7\uC22B\uC790 \uCF54\uB4DC\uB97C \uC785\uB825\uD558\uC138\uC694.", true);
+        message("\uC0C1\uB300\uAC00 \uBCF4\uB0B8 12\uC790\uB9AC \uC601\uBB38\xB7\uC22B\uC790 \uCF54\uB4DC\uB97C \uC785\uB825\uD558\uC138\uC694.", true);
         return;
       }
       return action(async (current) => {
@@ -8468,7 +8522,7 @@ Option 2: Install and provide the "ws" package:
       if (!code || Date.parse(connection?.expires_at) <= Date.now()) return;
       try {
         await navigator.clipboard.writeText(formatFriendCode(code));
-        message("\uCF54\uB4DC\uB97C \uBCF5\uC0AC\uD588\uC5B4\uC694. \uCE5C\uAD6C\uC5D0\uAC8C \uBCF4\uB0B4\uC8FC\uC138\uC694.");
+        message("\uCF54\uB4DC\uB97C \uBCF5\uC0AC\uD588\uC5B4\uC694. \uC0C1\uB300\uC5D0\uAC8C \uBCF4\uB0B4\uC8FC\uC138\uC694.");
       } catch {
         message("\uCF54\uB4DC\uB97C \uC120\uD0DD\uD574 \uC9C1\uC811 \uBCF5\uC0AC\uD574\uC8FC\uC138\uC694.", true);
       }
@@ -8478,7 +8532,7 @@ Option 2: Install and provide the "ws" package:
       if (current === generation) {
         code = "";
         await apply(null);
-        message("\uCE5C\uAD6C \uC5F0\uACB0\uC744 \uD574\uC81C\uD588\uC5B4\uC694.");
+        message("\uAE30\uAE30 \uC5F0\uACB0\uC744 \uD574\uC81C\uD588\uC5B4\uC694.");
       }
     }));
     return {
@@ -8576,7 +8630,9 @@ Option 2: Install and provide the "ws" package:
       const pro = access.pro === true;
       $2("sendFileButton")?.classList.toggle("hidden", !pro);
       if ($2("proTitle")) $2("proTitle").textContent = pro ? "\uCD5C\uB300 2GB \uD30C\uC77C \uBCF4\uB0B4\uAE30" : "\uD30C\uC77C \uBCF4\uB0B4\uAE30\uB294 Pro \uC804\uC6A9\uC774\uC5D0\uC694";
-      $2("proStatus").textContent = pro ? "Pro \uB4F1\uB85D \uC644\uB8CC \xB7 \uD30C\uC77C \uC804\uC1A1\uC744 \uC0AC\uC6A9\uD560 \uC218 \uC788\uC5B4\uC694." : "Pro \uACC4\uC815\uC740 \uCD5C\uB300 2GB \uD30C\uC77C\uC744 \uBCF4\uB0BC \uC218 \uC788\uC5B4\uC694.";
+      $2("proStatus").textContent = pro ? "\uCD5C\uB300 2GB \uD30C\uC77C\uC744 \uC120\uD0DD\uD55C \uAE30\uAE30\uB85C \uBCF4\uB0BC \uC218 \uC788\uC5B4\uC694." : "\uD14C\uC2A4\uD130 \uCD08\uB300\uB85C Pro\uB97C \uB4F1\uB85D\uD558\uBA74 \uD30C\uC77C\uC744 \uBCF4\uB0BC \uC218 \uC788\uC5B4\uC694.";
+      $2("proPanel")?.classList.toggle("is-locked", !pro);
+      $2("proInfoButton")?.classList.toggle("hidden", pro);
     }
     async function refresh() {
       if (!session) return;
@@ -8603,7 +8659,10 @@ Option 2: Install and provide the "ws" package:
       if ($2("accountMenu").open) refresh();
     });
     root.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") $2("accountMenu").open = false;
+      if (event.key === "Escape" && $2("accountMenu").open && !event.target?.closest?.("dialog")) {
+        $2("accountMenu").open = false;
+        $2("accountMenu").querySelector?.("summary")?.focus();
+      }
     });
     root.addEventListener("click", (event) => {
       if (!$2("accountMenu").contains(event.target)) $2("accountMenu").open = false;
@@ -8761,8 +8820,9 @@ Option 2: Install and provide the "ws" package:
       return;
     }
     const peer = devicePicker?.current();
-    setPill(peer ? "\uC5F0\uACB0\uB428" : "\uAE30\uAE30 \uC120\uD0DD", Boolean(peer));
-    $("#peerStatus").textContent = peer ? `${peer.deviceName || "\uC120\uD0DD\uD55C \uAE30\uAE30"}\uC640 \uC5F0\uACB0\uB410\uC5B4\uC694.` : state.peers?.length ? "\uC5F0\uACB0\uD560 \uAE30\uAE30\uB97C \uC120\uD0DD\uD574 \uC8FC\uC138\uC694." : "\uB2E4\uB978 \uAE30\uAE30\uB97C \uAE30\uB2E4\uB9AC\uACE0 \uC788\uC5B4\uC694.";
+    const view = connectionView({ status: devicePicker?.status(), peer, available: state.peers?.length || 0 });
+    setPill(view.badge, Boolean(peer));
+    $("#peerStatus").textContent = peer ? view.title : view.help;
   }
   async function recoverSelectedFile(peer) {
     if (!peer || state.friend || !state.session) return;
@@ -8795,6 +8855,7 @@ Option 2: Install and provide the "ws" package:
     if (state.seenIds.has(payload.id)) return;
     state.seenIds.add(payload.id);
     if (state.seenIds.size > 2e3) state.seenIds.delete(state.seenIds.values().next().value);
+    document.body.classList.remove("has-received-file");
     state.latest = payload;
     $("#receivedText").textContent = payload.text;
     $("#copyCard").disabled = false;
@@ -8815,10 +8876,22 @@ Option 2: Install and provide the "ws" package:
     if (payload.targetDeviceId && payload.targetDeviceId !== state.deviceId) return;
     state.latestFile = payload.transfer;
     $("#mobileFileName").textContent = payload.transfer.file_name || payload.transfer.fileName;
-    $("#mobileFileMeta").textContent = `${formatBytes(Number(payload.transfer.size_bytes || payload.transfer.sizeBytes))} \xB7 24\uC2DC\uAC04 \uBCF4\uAD00`;
+    state.latestFileSender = payload.deviceName || "\uC120\uD0DD\uD55C \uAE30\uAE30";
+    document.body.classList.add("has-received-file");
+    renderFileLifetime();
     $("#fileCard").classList.remove("hidden");
     $("#receiverTitle").textContent = "\uC0C8 \uD30C\uC77C \uB3C4\uCC29";
   }
+  function renderFileLifetime() {
+    const file = state.latestFile;
+    if (!file) return;
+    const lifetime = fileLifetime(file);
+    $("#mobileFileMeta").textContent = `${formatBytes(Number(file.size_bytes || file.sizeBytes))} \xB7 ${state.latestFileSender || "\uC120\uD0DD\uD55C \uAE30\uAE30"} \xB7 ${lifetime.label}`;
+    $("#fileCard").disabled = lifetime.expired;
+    $("#mobileFileAction").textContent = lifetime.expired ? "\uBCF4\uAD00 \uAE30\uAC04 \uB9CC\uB8CC" : "\uB2E4\uC6B4\uB85C\uB4DC";
+    if (lifetime.expired) document.body.classList.remove("has-received-file");
+  }
+  setInterval(renderFileLifetime, 6e4);
   async function openChannel(session) {
     const generation = ++channelGeneration;
     clearTimeout(reconnectTimer);
@@ -8905,7 +8978,7 @@ Option 2: Install and provide the "ws" package:
   });
   $("#copyCard").addEventListener("click", () => copyLatest(false));
   $("#fileCard").addEventListener("click", async () => {
-    if (!state.latestFile || !state.session) return;
+    if (!state.latestFile || !state.session || fileLifetime(state.latestFile).expired) return;
     $("#mobileFileAction").textContent = "\uC900\uBE44 \uC911\u2026";
     try {
       const { data, error } = await supabase.auth.getSession();
@@ -8958,7 +9031,9 @@ Option 2: Install and provide the "ws" package:
       client: supabase,
       deviceId: state.deviceId,
       deviceType: isMobileDevice(navigator) ? "mobile" : "desktop",
+      onStatus: renderPeerStatus,
       onChange: (peer) => {
+        document.body.classList.remove("has-received-file");
         state.latest = null;
         state.latestFile = null;
         $("#copyCard").disabled = true;

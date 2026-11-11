@@ -1,5 +1,8 @@
+import { openUrl } from '@tauri-apps/plugin-opener';
+import { connectionView, fileLifetime } from '../site/ui-state.js';
+import '../site/ui-foundation.css';
 import '../site/device-selection.css';
-import { setupDeviceSelection } from '../site/device-selection.js';
+import { setupDeviceSelection, deviceIcon } from '../site/device-selection.js';
 import { setupLegalConsent } from '../site/legal-consent.js';
 import { createClient } from '../node_modules/@supabase/supabase-js/dist/module/index.js';
 import { invoke } from '@tauri-apps/api/core';
@@ -84,12 +87,19 @@ function formatBytes(bytes) {
   return `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
-function showReceivedFile(transfer, senderName = '다른 기기') {
-  state.latestFile = transfer;
-  $('#receivedFileName').textContent = transfer.file_name || transfer.fileName;
-  $('#receivedFileMeta').textContent = `${formatBytes(Number(transfer.size_bytes || transfer.sizeBytes))} · ${senderName}에서 보냄 · 24시간 보관`;
-  $('#receivedFile').classList.remove('hidden');
+function renderReceivedFile() {
+  const file=state.latestFile;if(!file)return;
+  const lifetime=fileLifetime(file);
+  $('#receivedFileMeta').textContent=`${formatBytes(Number(file.sizeBytes||file.size_bytes))} · ${state.latestFileSender||'선택한 기기'} · ${lifetime.label}`;
+  $('#downloadFileButton').disabled=lifetime.expired;
+  $('#downloadFileButton').textContent=lifetime.expired?'기간 만료':'다운로드';
 }
+function showReceivedFile(transfer,senderName='선택한 기기') {
+  state.latestFile=transfer;state.latestFileSender=senderName;
+  $('#receivedFileName').textContent=transfer.fileName||transfer.file_name;
+  $('#receivedFile').classList.remove('hidden');renderReceivedFile();
+}
+setInterval(renderReceivedFile,60000);
 
 function logEvent(event, details = {}) {
   clipBridge.logEvent(event, details).catch(() => {});
@@ -191,21 +201,29 @@ function updatePresenceStatus() {
   renderConnectionStatus();
 }
 function renderConnectionStatus() {
-  const otherDevices = state.friend ? state.peers.length : (devicePicker?.current() ? 1 : 0);
-  $('#changeDeviceButton').disabled = Boolean(state.friend) || !state.peers.length;
-  friendUI?.setPeerConnected(otherDevices > 0);
-  if (otherDevices > 0) {
-    setBadge('연결됨', true);
-    $('#peerCount').textContent = state.friend ? '기기와 연결됐어요' : `${devicePicker.current().deviceName || '선택한 기기'}와 연결됨`;
-    $('#syncStatus').textContent = state.friend ? '기기와 연결됐어요' : '클립보드 연결됨';
-    $('#lastActivity').textContent = '복사할 내용을 기다리는 중…';
-  } else {
-    setBadge('연결 중…');
-    $('#peerCount').textContent = state.peers.length ? '연결할 기기를 선택해 주세요' : '다른 기기를 기다리는 중';
-    $('#syncStatus').textContent = '다른 기기를 기다리는 중';
-    $('#lastActivity').textContent = '클립보드 대기 중…';
-  }
+  if(!state.device)return;
+  const peer=state.friend?state.peers.find(p=>p.deviceId===state.friend.peer_device_id):devicePicker?.current();
+  const view=connectionView({enabled:state.enabled,status:devicePicker?.status(),peer,available:state.peers.length,friend:Boolean(state.friend)});
+  const signature=view.state+':'+(peer?.deviceId||'');
+  const changed=state.connectionSignature!==signature;state.connectionSignature=signature;
+  $('#syncView').dataset.state=view.state;
+  setBadge(view.badge,view.state==='connected');
+  $('#syncStatus').textContent=view.state==='connected'?'기기와 연결됐어요':view.title;
+  $('#accountEmail').textContent=peer?.deviceName || (state.friend?'상대 기기':'기기를 선택해 주세요');
+  $('#peerDeviceIcon').innerHTML=deviceIcon(peer?.type);
+  $('#peerCount').textContent=peer?(peer.model||peer.platform||'연결된 기기'):view.badge;
+  $('#changePeerButton').textContent=view.state==='connected'?'기기 변경':view.state==='error'?'다시 확인':'기기 선택';
+  $('#changePeerButton').disabled=Boolean(state.friend)||(!state.peers.length&&view.state!=='error');
+  $('#changeDeviceButton').disabled=Boolean(state.friend)||!state.peers.length;
+  $('#connectionHelp').classList.toggle('hidden',view.state==='connected');
+  $('#connectionHelpText').textContent=view.help;
+  $('#copyMobileLink').classList.toggle('hidden',view.state!=='waiting');
+  friendUI?.setPeerConnected(Boolean(peer));
+  if(changed)$('#lastActivity').textContent=view.state==='connected'?'복사할 내용을 기다리고 있어요.':'위 안내를 확인해 주세요.';
 }
+$('#changePeerButton').addEventListener('click',()=>{if(devicePicker?.status()==='error')void devicePicker.changed();else devicePicker?.open();});
+$('#copyMobileLink').addEventListener('click',async()=>{try{await navigator.clipboard.writeText('https://clipbridge.duckdns.org/app/');$('#connectionHelpText').textContent='링크를 복사했어요. 휴대폰에서 열고 같은 계정으로 로그인하세요.';}catch{$('#connectionHelpText').textContent='휴대폰에서 clipbridge.duckdns.org/app/ 을 열어주세요.';}});
+$('#proInfoButton').addEventListener('click',()=>openUrl('https://clipbridge.duckdns.org/pro.html').catch(()=>{}));
 
 async function sendClipboard(text, targetDeviceId) {
   const channel = state.channel;
@@ -384,7 +402,7 @@ async function showSignedIn(session) {
   await invoke('set_access_token', { token: session.access_token });
   $('#setupView').classList.add('hidden');
   $('#syncView').classList.remove('hidden');
-  $('#accountEmail').textContent = session.user.email;
+  $('#accountEmail').textContent = '연결할 기기를 확인하고 있어요';
   $('#deviceName').textContent = state.device.name;
   $('#devicePlatform').textContent = state.device.platform === 'darwin' ? 'macOS' : state.device.platform === 'win32' ? 'Windows' : state.device.platform;
   await accountMenu.start(session);
@@ -484,6 +502,9 @@ $('#sendFileButton').addEventListener('click', async () => {
   button.disabled = true;
   button.textContent = '파일 선택 중…';
   $('#fileTransferStatus').textContent = '2GB 이하 파일을 선택하세요.';
+  $('#fileTransferStatus').dataset.tone='progress';
+  button.setAttribute('aria-busy','true');
+  state.uploading=true;state.cancelRequested=false;
   try {
     const { data, error } = await state.supabase.auth.getSession();
     if (error || !data.session) throw new Error('다시 로그인한 후 시도하세요.');
@@ -492,6 +513,7 @@ $('#sendFileButton').addEventListener('click', async () => {
     const friend = state.friend;
     const targetDeviceId = friend?.peer_device_id || devicePicker.current()?.deviceId;
     if (!targetDeviceId) throw new Error('먼저 연결할 기기를 선택해 주세요.');
+    $('#transferProgress').classList.remove('hidden');$('#uploadProgress').value=0;$('#uploadProgressText').textContent='파일 선택 후 전송을 시작합니다.';$('#cancelFileButton').disabled=false;
     const transfer = await clipBridge.chooseAndUploadFile(data.session.access_token, state.device.id, friend ? null : targetDeviceId);
     if (!transfer) {
       $('#fileTransferStatus').textContent = '파일 선택을 취소했습니다.';
@@ -520,19 +542,22 @@ $('#sendFileButton').addEventListener('click', async () => {
     $('#fileTransferStatus').textContent = friend
       ? `${transfer.fileName} 전송 완료 · 연결을 유지한 상태에서 24시간 안에 받으세요.`
       : `${transfer.fileName} 전송 완료 · 24시간 동안 받을 수 있어요.`;
+    $('#fileTransferStatus').dataset.tone='success';
     $('#lastActivity').textContent = '파일 전송을 완료했습니다.';
     logEvent('file-uploaded', { id: transfer.id, size: transfer.sizeBytes });
   } catch (error) {
-    $('#fileTransferStatus').textContent = error.message || String(error);
+    $('#fileTransferStatus').textContent = state.cancelRequested?'파일 전송을 취소했어요.':(error.message || String(error));
+    $('#fileTransferStatus').dataset.tone=state.cancelRequested?'neutral':'error';
     logEvent('file-upload-error', { message: error.message || String(error) });
   } finally {
     button.disabled = false;
     button.textContent = '파일 보내기';
+    button.removeAttribute('aria-busy');state.uploading=false;$('#transferProgress').classList.add('hidden');
   }
 });
 
 $('#downloadFileButton').addEventListener('click', async () => {
-  if (!state.latestFile || !state.session) return;
+  if (!state.latestFile || !state.session || fileLifetime(state.latestFile).expired) return;
   const button = $('#downloadFileButton');
   button.disabled = true;
   button.textContent = '다운로드 준비 중…';
@@ -543,14 +568,22 @@ $('#downloadFileButton').addEventListener('click', async () => {
     button.textContent = '다시 시도';
     $('#receivedFileMeta').textContent = error.message || String(error);
   } finally {
-    setTimeout(() => { button.disabled = false; button.textContent = '다운로드'; }, 1500);
+    setTimeout(renderReceivedFile, 1500);
   }
 });
 
-clipBridge.onFileProgress(({ uploadedBytes, totalBytes }) => {
+$('#cancelFileButton').addEventListener('click',async()=>{
+  if(!state.uploading)return;state.cancelRequested=true;$('#cancelFileButton').disabled=true;$('#uploadProgressText').textContent='전송을 취소하고 있어요…';
+  try { const accepted=await invoke('cancel_file_upload');if(!accepted){state.cancelRequested=false;$('#uploadProgressText').textContent='파일 저장을 마무리하고 있어요.';} } catch {state.cancelRequested=false;$('#cancelFileButton').disabled=false;$('#uploadProgressText').textContent='취소 요청을 보내지 못했어요. 다시 시도해 주세요.';}
+});
+
+clipBridge.onFileProgress(({ uploadedBytes, totalBytes, stage }) => {
   const percent = Math.min(100, Math.round((uploadedBytes / totalBytes) * 100));
-  $('#sendFileButton').textContent = `업로드 ${percent}%`;
+  if(!state.uploading)return;
+  $('#sendFileButton').textContent='전송 중';
+  $('#uploadProgress').value=percent;$('#uploadProgressText').textContent=`${percent}% · ${formatBytes(uploadedBytes)} / ${formatBytes(totalBytes)}`;
   $('#fileTransferStatus').textContent = `${formatBytes(uploadedBytes)} / ${formatBytes(totalBytes)}`;
+  if(stage==='finalizing'){$('#cancelFileButton').disabled=true;$('#uploadProgressText').textContent='전송 완료 · 파일 저장을 마무리하고 있어요.';}
 });
 
 clipBridge.onLocalClipboard(async ({ text }) => {
@@ -577,6 +610,7 @@ async function initialize() {
   legalConsent = setupLegalConsent({ client: state.supabase });
   accountMenu = setupAccountMenu({ client: state.supabase });
   devicePicker = setupDeviceSelection({ client:state.supabase, deviceId:state.device.id, deviceType:'desktop',
+    onStatus: renderConnectionStatus,
     onChange: peer => {
       state.pending.clear(); state.latestFile = null; $('#receivedFile').classList.add('hidden');
       clipBridge.setSync(state.enabled && Boolean(peer) && state.channel?.state === 'joined').catch(() => {});

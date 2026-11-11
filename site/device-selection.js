@@ -1,5 +1,6 @@
 const COMPUTER = '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="7" y="8" width="34" height="25" rx="4"/><path d="M17 41h14m-7-8v8"/></svg>';
 const PHONE = '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="13" y="4" width="22" height="40" rx="5"/><path d="M21 9h6m-4 29h2"/></svg>';
+export function deviceIcon(type) { return type==='mobile'?PHONE:COMPUTER; }
 export function uniqueDevices(peers, ownId) {
   return [...new Map(peers.filter(p=>p && typeof p.deviceId==='string' && p.deviceId.length>0 && p.deviceId.length<=200 && p.deviceId!==ownId).map(p=>[p.deviceId,p])).values()];
 }
@@ -18,7 +19,7 @@ export function deviceChoiceMessage(peers, ownType) {
   return '연결할 수 있는 기기가 여러 대 있어요.';
 }
 
-export function setupDeviceSelection({client,deviceId,deviceType,root=document,onChange=()=>{},onChanged=async()=>{}}) {
+export function setupDeviceSelection({client,deviceId,deviceType,root=document,onChange=()=>{},onStatus=()=>{},onChanged=async()=>{}}) {
   const dialog=root.createElement('dialog'); dialog.className='device-choice-dialog';
   dialog.setAttribute('aria-labelledby','deviceChoiceTitle');
   dialog.innerHTML='<div class="device-choice-sheet"><header><p>잠시만요!</p><h2 id="deviceChoiceTitle">연결할 기기를 선택해 주세요.</h2><p class="device-choice-description">Clipbridge는 한 번에 상대 기기 한 대와 연결할 수 있어요.<br>어떤 기기와 연결할까요?</p></header><div class="device-choice-options"></div><p class="device-choice-message" role="status" aria-live="polite"></p><button type="button" class="device-choice-later">나중에 선택</button></div>';
@@ -81,12 +82,13 @@ export function setupDeviceSelection({client,deviceId,deviceType,root=document,o
     checking=true;const current=generation;
     try {const result=await rpc('get_account_device_pair',{p_device_id:deviceId});if(current===generation){pair=result;loaded=true;evaluate();}}
     catch {if(current===generation){loaded=false;publishActive(null);message.textContent='연결 상태를 확인하지 못했어요. 다시 시도해 주세요.';}}
-    finally {checking=false;if(again&&running){again=false;void refresh();}}
+    finally {checking=false;onStatus();if(again&&running){again=false;void refresh();}}
   }
   dialog.querySelector('.device-choice-later').addEventListener('click',()=>{dismissed=fingerprint();dialog.close();});
   dialog.addEventListener('cancel',()=>{dismissed=fingerprint();});
   return {
     current:()=>active,
+    status(){if(!running)return 'idle';if(!loaded)return checking?'checking':'error';if(pair && peers.find(p=>p.deviceId===pair.peer_device_id)?.canReceive===false)return 'peer-paused';return active?'connected':peers.length?'selection':'waiting';},
     accepts:(payload)=>Boolean(running && loaded && active) && canReceiveFrom(pair,peers,payload?.deviceId,payload?.targetDeviceId,deviceId),
     setPeers(value){const next=uniqueDevices(value,deviceId);if(next.map(p=>p.deviceId).sort().join('|')!==peers.map(p=>p.deviceId).sort().join('|'))autoBlocked=false;peers=next;evaluate();},
     async start(){if(running)return;running=true;++generation;timer=setInterval(()=>{void refresh();},15000);await refresh();},

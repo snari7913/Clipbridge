@@ -7,7 +7,7 @@ use std::{
     path::PathBuf,
     sync::{
         Arc, Mutex,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicU8, Ordering},
     },
     thread,
     time::Duration,
@@ -15,17 +15,31 @@ use std::{
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_opener::OpenerExt;
 mod reliability;
+mod upload;
 mod auth_browser;
 #[cfg(windows)]
 mod windows_support;
 
 struct AppState {
+    upload_phase: AtomicU8,
+    upload_cancel: tokio::sync::watch::Sender<bool>,
     auth_browser: Mutex<Option<auth_browser::AuthBrowser>>,
     sync_enabled: Arc<AtomicBool>,
     remote_text: Arc<Mutex<Option<String>>>,
     log_path: PathBuf,
     access_token: Mutex<Option<String>>,
     tray_available: AtomicBool,
+}
+
+struct UploadGuard(AppHandle);
+impl Drop for UploadGuard { fn drop(&mut self) {self.0.state::<AppState>().upload_phase.store(upload::IDLE,Ordering::SeqCst);} }
+#[tauri::command]
+fn cancel_file_upload(app:AppHandle)->bool {
+    let state=app.state::<AppState>();
+    if upload::cancel(&state.upload_phase){state.upload_cancel.send_replace(true);true}else{false}
+}
+async fn abort_upload(app:&AppHandle,client:&reqwest::Client,token:&str,upload:&InitiateResponse) {
+    let _=tokio::time::timeout(Duration::from_secs(5),file_api(app,client,token,serde_json::json!({"action":"abort","transferId":upload.transfer.id,"uploadId":upload.upload_id}))).await;
 }
 
 fn show_main_window(app: &AppHandle) {
@@ -309,6 +323,10 @@ async fn choose_and_upload_file(
     sender_device_id: String,
     target_device_id: Option<String>,
 ) -> Result<Option<FileTransferResult>, String> {
+    if app.state::<AppState>().upload_phase.compare_exchange(upload::IDLE,upload::UPLOADING,Ordering::SeqCst,Ordering::SeqCst).is_err(){return Err("기존 파일 전송을 먼저 완료하거나 취소해 주세요.".into());}
+    let _guard=UploadGuard(app.clone());
+    app.state::<AppState>().upload_cancel.send_replace(false);
+    let mut cancel=app.state::<AppState>().upload_cancel.subscribe();
     let parent = app.get_webview_window("main");
     let path = tauri::async_runtime::spawn_blocking(move || {
         let mut dialog = rfd::FileDialog::new();
@@ -352,6 +370,7 @@ async fn choose_and_upload_file(
     {
         return Err("파일 서버가 잘못된 업로드 정보를 반환했습니다.".into());
     }
+    let chunks=upload::cancellable(async {
     let mut file = fs::File::open(&path).map_err(|error| error.to_string())?;
     let mut completed = Vec::with_capacity(upload.upload_parts.len());
     let mut uploaded_bytes = 0_u64;
@@ -380,9 +399,6 @@ async fn choose_and_upload_file(
             }
         }
         let Some(etag) = etag else {
-            let _ = file_api(&app, &client, &access_token, serde_json::json!({
-                "action": "abort", "transferId": upload.transfer.id, "uploadId": upload.upload_id,
-            })).await;
             return Err(format!("파일 조각 {} 업로드 실패: {last_error}", target.part_number));
         };
         uploaded_bytes += chunk_size as u64;
@@ -395,6 +411,11 @@ async fn choose_and_upload_file(
         }));
     }
 
+        Ok(completed)
+    },&mut cancel).await;
+    let completed=match chunks {Ok(parts)=>parts,Err(error)=>{abort_upload(&app,&client,&access_token,&upload).await;return Err(error);}};
+    if !upload::finalize(&app.state::<AppState>().upload_phase) {abort_upload(&app,&client,&access_token,&upload).await;return Err("파일 전송을 취소했어요.".into());}
+    let _=app.emit("file-upload-progress",serde_json::json!({"uploadedBytes":size,"totalBytes":size,"stage":"finalizing"}));
     let mut completion_error = None;
     for _ in 0..3 {
         match file_api(&app, &client, &access_token, serde_json::json!({
@@ -407,7 +428,7 @@ async fn choose_and_upload_file(
             Err(error) => completion_error = Some(error),
         }
     }
-    if let Some(error) = completion_error { return Err(error); }
+    if let Some(error) = completion_error { abort_upload(&app,&client,&access_token,&upload).await; return Err(error); }
     Ok(Some(FileTransferResult {
         id: upload.transfer.id,
         file_name: upload.transfer.file_name,
@@ -531,6 +552,8 @@ pub fn run() {
                 }
             }
             app.manage(AppState {
+                upload_phase: AtomicU8::new(upload::IDLE),
+                upload_cancel: tokio::sync::watch::channel(false).0,
                 auth_browser: Mutex::new(None),
                 sync_enabled: enabled_for_setup.clone(),
                 remote_text: remote_for_setup.clone(),
@@ -572,6 +595,7 @@ pub fn run() {
             open_auth_browser,
             close_auth_browser,
             choose_and_upload_file,
+            cancel_file_upload,
             download_transfer
         ])
         .build(tauri::generate_context!())

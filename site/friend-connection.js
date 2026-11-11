@@ -13,9 +13,9 @@ export function remainingCodeTime(expiresAt, now = Date.now()) {
 }
 
 const messages = {
-  invalid_code: '코드가 올바르지 않거나 만료·사용됐어요. 친구에게 새 코드를 요청하세요.',
+  invalid_code: '코드가 올바르지 않거나 만료·사용됐어요. 상대에게 새 코드를 요청하세요.',
   own_code: '내 코드는 사용할 수 없어요. 친구가 발급한 코드를 입력하세요.',
-  already_connected: '현재 친구 연결을 해제한 뒤 다시 시도하세요.',
+  already_connected: '현재 기기 연결을 해제한 뒤 다시 시도하세요.',
   rate_limited: '시도가 너무 많아요. 1분 뒤에 다시 시도하세요.',
 };
 
@@ -32,6 +32,7 @@ export function setupFriendConnection({ client, deviceId, root = document, onCon
   let busy = false;
   let refreshing = false;
   let peerConnected = false;
+  let mode = 'create';
   let activeId = null;
 
   function message(text, error = false) {
@@ -39,6 +40,11 @@ export function setupFriendConnection({ client, deviceId, root = document, onCon
     $('friendMessage').classList.toggle('is-error', error);
   }
 
+  function setMode(value) { mode=value; render(); }
+  for (const [id,value] of [['friendModeCreate','create'],['friendModeJoin','join']]) {
+    $(id)?.addEventListener('click',()=>setMode(value));
+    $(id)?.addEventListener('keydown',event=>{if(['ArrowLeft','ArrowRight'].includes(event.key)){event.preventDefault();const next=value==='create'?'join':'create';setMode(next);$(next==='create'?'friendModeCreate':'friendModeJoin')?.focus?.();}});
+  }
   function render() {
     const summary = root.querySelector('#friendSummaryStatus');
     if (summary) summary.textContent = connection?.status === 'connected' ? (peerConnected ? '연결됨' : '연결 중…') : connection?.status === 'waiting' ? '코드 발급됨' : '임시 코드로 연결';
@@ -48,6 +54,11 @@ export function setupFriendConnection({ client, deviceId, root = document, onCon
     $('createFriendCode').disabled = busy || connected || !session;
     $('joinFriendButton').disabled = busy || connected || !session;
     $('friendCodeInput').disabled = busy || connected;
+    $('friendTabs')?.classList.toggle('hidden',connected);
+    $('friendCreatePane')?.classList.toggle('hidden',connected||mode!=='create');
+    $('friendJoinPane')?.classList.toggle('hidden',connected||mode!=='join');
+    for(const [id,value]of [['friendModeCreate','create'],['friendModeJoin','join']])if($(id)){ $(id).ariaSelected=String(mode===value);$(id).tabIndex=mode===value?0:-1; }
+    $('friendDisconnect').textContent=connected?'연결 해제':'코드 취소';
     $('friendDisconnect').disabled = busy;
     $('friendDisconnect').classList.toggle('hidden', !connection);
     $('friendCodeDisplay').classList.toggle('hidden', !waiting || !code);
@@ -75,7 +86,7 @@ export function setupFriendConnection({ client, deviceId, root = document, onCon
       code = '';
       // Clear the previous recipient before opening the next private channel.
       await onConnectionChange(nextId ? next : null);
-      message(nextId ? '친구 연결 중…' : '친구 연결이 해제됐어요. 내 계정 기기로 돌아갑니다.');
+      message(nextId ? '기기 연결 중…' : '기기 연결이 해제됐어요. 내 계정 기기로 돌아갑니다.');
     }
     if (expired) {
       code = '';
@@ -93,7 +104,7 @@ export function setupFriendConnection({ client, deviceId, root = document, onCon
       const next = await rpc('get_friend_connection', { p_device_id: deviceId });
       if (current === generation) await apply(next);
     } catch {
-      if (current === generation) message('친구 연결 상태를 확인하지 못했어요. 연결을 확인하고 다시 시도하세요.', true);
+      if (current === generation) message('기기 연결 상태를 확인하지 못했어요. 연결을 확인하고 다시 시도하세요.', true);
     } finally { refreshing = false; }
   }
 
@@ -111,16 +122,17 @@ export function setupFriendConnection({ client, deviceId, root = document, onCon
   $('createFriendCode').addEventListener('click', () => action(async (current) => {
     const next = await rpc('create_friend_code', { p_device_id: deviceId });
     if (current !== generation) return;
+    mode='create';
     await apply(next);
     code = next.code;
-    message('이 코드를 친구에게 보내세요. 친구는 자기 계정으로 로그인해 입력하면 돼요.');
+    message('이 코드를 상대에게 보내세요. 상대는 자기 계정으로 로그인해 입력하면 돼요.');
   }));
 
   $('friendJoinForm').addEventListener('submit', (event) => {
     event.preventDefault();
     const value = normalizeFriendCode($('friendCodeInput').value);
     if (!/^[0-9A-F]{12}$/.test(value)) {
-      message('친구가 보낸 12자리 영문·숫자 코드를 입력하세요.', true);
+      message('상대가 보낸 12자리 영문·숫자 코드를 입력하세요.', true);
       return;
     }
     return action(async (current) => {
@@ -135,13 +147,13 @@ export function setupFriendConnection({ client, deviceId, root = document, onCon
     if (!code || Date.parse(connection?.expires_at) <= Date.now()) return;
     try {
       await navigator.clipboard.writeText(formatFriendCode(code));
-      message('코드를 복사했어요. 친구에게 보내주세요.');
+      message('코드를 복사했어요. 상대에게 보내주세요.');
     } catch { message('코드를 선택해 직접 복사해주세요.', true); }
   });
 
   $('friendDisconnect').addEventListener('click', () => action(async (current) => {
     await rpc('disconnect_friend', { p_connection_id: connection.id, p_device_id: deviceId });
-    if (current === generation) { code = ''; await apply(null); message('친구 연결을 해제했어요.'); }
+    if (current === generation) { code = ''; await apply(null); message('기기 연결을 해제했어요.'); }
   }));
 
   return {

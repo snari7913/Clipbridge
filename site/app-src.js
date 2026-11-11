@@ -1,3 +1,5 @@
+import { connectionView, fileLifetime } from './ui-state.js';
+import './ui-foundation.css';
 import './device-selection.css';
 import { setupDeviceSelection } from './device-selection.js';
 import { setupLegalConsent } from './legal-consent.js';
@@ -71,8 +73,9 @@ function renderPeerStatus() {
     return;
   }
   const peer = devicePicker?.current();
-  setPill(peer ? '연결됨' : '기기 선택',Boolean(peer));
-  $('#peerStatus').textContent = peer ? `${peer.deviceName || '선택한 기기'}와 연결됐어요.` : state.peers?.length ? '연결할 기기를 선택해 주세요.' : '다른 기기를 기다리고 있어요.';
+  const view=connectionView({status:devicePicker?.status(),peer,available:state.peers?.length||0});
+  setPill(view.badge,Boolean(peer));
+  $('#peerStatus').textContent=peer?view.title:view.help;
 }
 async function recoverSelectedFile(peer) {
   if (!peer || state.friend || !state.session) return;
@@ -110,6 +113,7 @@ async function receiveClipboard(payload) {
   if (state.seenIds.has(payload.id)) return;
   state.seenIds.add(payload.id);
   if (state.seenIds.size > 2000) state.seenIds.delete(state.seenIds.values().next().value);
+  document.body.classList.remove('has-received-file');
   state.latest = payload;
   $('#receivedText').textContent = payload.text;
   $('#copyCard').disabled = false;
@@ -132,10 +136,21 @@ function receiveFile(payload) {
   if (payload.targetDeviceId && payload.targetDeviceId !== state.deviceId) return;
   state.latestFile = payload.transfer;
   $('#mobileFileName').textContent = payload.transfer.file_name || payload.transfer.fileName;
-  $('#mobileFileMeta').textContent = `${formatBytes(Number(payload.transfer.size_bytes || payload.transfer.sizeBytes))} · 24시간 보관`;
+  state.latestFileSender=payload.deviceName||'선택한 기기';
+  document.body.classList.add('has-received-file');
+  renderFileLifetime();
   $('#fileCard').classList.remove('hidden');
   $('#receiverTitle').textContent = '새 파일 도착';
 }
+
+function renderFileLifetime() {
+  const file=state.latestFile;if(!file)return;
+  const lifetime=fileLifetime(file);
+  $('#mobileFileMeta').textContent=`${formatBytes(Number(file.size_bytes||file.sizeBytes))} · ${state.latestFileSender||'선택한 기기'} · ${lifetime.label}`;
+  $('#fileCard').disabled=lifetime.expired;$('#mobileFileAction').textContent=lifetime.expired?'보관 기간 만료':'다운로드';
+  if(lifetime.expired)document.body.classList.remove('has-received-file');
+}
+setInterval(renderFileLifetime,60000);
 
 async function openChannel(session) {
   const generation = ++channelGeneration;
@@ -224,7 +239,7 @@ $('#loginButton').addEventListener('click', async () => {
 
 $('#copyCard').addEventListener('click', () => copyLatest(false));
 $('#fileCard').addEventListener('click', async () => {
-  if (!state.latestFile || !state.session) return;
+  if (!state.latestFile || !state.session || fileLifetime(state.latestFile).expired) return;
   $('#mobileFileAction').textContent = '준비 중…';
   try {
     const { data, error } = await supabase.auth.getSession();
@@ -270,7 +285,9 @@ async function initialize() {
   legalConsent = setupLegalConsent({ client: supabase });
   accountMenu = setupAccountMenu({ client: supabase });
   devicePicker = setupDeviceSelection({ client:supabase, deviceId:state.deviceId, deviceType:isMobileDevice(navigator)?'mobile':'desktop',
+    onStatus:renderPeerStatus,
     onChange:peer=>{
+      document.body.classList.remove('has-received-file');
       state.latest=null;state.latestFile=null;$('#copyCard').disabled=true;$('#copyCard').classList.add('empty');$('#fileCard').classList.add('hidden');
       $('#receivedText').textContent='선택한 기기에서 복사한 내용이 여기에 도착합니다.';
       renderPeerStatus();if(peer)recoverSelectedFile(peer).catch(()=>{});

@@ -31,7 +31,9 @@ export function setupAccountMenu({ client, root = document, storage = sessionSto
     const pro = access.pro === true;
     $('sendFileButton')?.classList.toggle('hidden', !pro);
     if ($('proTitle')) $('proTitle').textContent = pro ? '최대 2GB 파일 보내기' : '파일 보내기는 Pro 전용이에요';
-    $('proStatus').textContent = pro ? 'Pro 등록 완료 · 파일 전송을 사용할 수 있어요.' : 'Pro 계정은 최대 2GB 파일을 보낼 수 있어요.';
+    $('proStatus').textContent = pro ? '최대 2GB 파일을 선택한 기기로 보낼 수 있어요.' : '테스터 초대로 Pro를 등록하면 파일을 보낼 수 있어요.';
+    $('proPanel')?.classList.toggle('is-locked',!pro);
+    $('proInfoButton')?.classList.toggle('hidden',pro);
   }
   async function refresh() {
     if (!session) return;
@@ -52,7 +54,7 @@ export function setupAccountMenu({ client, root = document, storage = sessionSto
   }
   $('closeAccountMenu')?.addEventListener('click', () => { $('accountMenu').open = false; $('accountMenu').querySelector?.('summary')?.focus(); });
   $('accountMenu').addEventListener('toggle', () => { if ($('accountMenu').open) refresh(); });
-  root.addEventListener('keydown', event => { if (event.key === 'Escape') $('accountMenu').open = false; });
+  root.addEventListener('keydown', event => { if(event.key==='Escape' && $('accountMenu').open && !event.target?.closest?.('dialog')){ $('accountMenu').open=false; $('accountMenu').querySelector?.('summary')?.focus(); } });
   root.addEventListener('click', event => { if (!$('accountMenu').contains(event.target)) $('accountMenu').open = false; });
   $('issueTesterLink').addEventListener('click', async () => {
     if (busy || !session) return;

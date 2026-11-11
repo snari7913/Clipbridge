@@ -248,3 +248,24 @@ body {
 @media (min-width: 700px) {
   .enrollment-page .mobile-shell { margin: 0 auto; min-height: 100svh; border: 0; box-shadow: none; background: transparent; }
 }
+.login-view { padding:38px 0 24px; }
+.login-view h1 { font-size:clamp(30px,8vw,38px); line-height:1.25; letter-spacing:-.04em; }
+.login-view p { margin-top:18px; font-size:14px; }
+.login-methods { margin-top:24px; }
+.login-methods .google-button { margin-top:0; }
+.enrollment-page .login-methods { margin-top:0; }
+.enrollment-page .google-button { margin-top:0; }
+.received-text { padding:24px 0; font-size:clamp(19px,5.5vw,24px); line-height:1.6; letter-spacing:-.02em; word-break:keep-all; overflow-wrap:anywhere; }
+.copy-card { min-height:230px; padding:24px; margin:24px 0; }
+.copy-action { font-size:13px; }
+.has-received-file .receiver-status { order:0; }
+.has-received-file .file-card { order:1; margin-top:24px; margin-bottom:0; }
+.has-received-file .copy-card { order:2; }
+.has-received-file .pro-card { order:3; }
+.has-received-file .mobile-meta { order:4; }
+.has-received-file .friend-panel { order:5; }
+.file-card small { white-space:normal; line-height:1.7; }
+.pro-card { padding:18px; margin-top:4px; }
+.pro-card h3 { font-size:16px; }
+.pro-card p { margin:7px 0; }
+.mobile-meta { overflow-wrap:anywhere; padding:8px 0; }

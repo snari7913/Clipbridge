@@ -4,11 +4,6 @@
     || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const showDesktopPage = new URLSearchParams(window.location.search).has('desktop');
 
-  if (isMobile && !showDesktopPage) {
-    window.location.replace(new URL('app/', window.location.href));
-    return;
-  }
-
   const downloads = [...document.querySelectorAll('.platform-download')];
   const availability = document.querySelector('#platform-availability');
   const meta = document.querySelector('#platform-meta');
@@ -27,6 +22,11 @@
     if (mobileEntry) mobileEntry.hidden = true;
   };
 
+  if (isMobile && !showDesktopPage) {
+    setDownload({href:'app/',labels:['웹에서 시작','휴대폰에서 시작','웹 앱 열기'],status:'모바일 웹 베타',details:'별도 설치 없이 브라우저에서 사용',help:'연결할 PC나 다른 기기에서도 같은 계정으로 로그인해 주세요.'});
+    if(mobileEntry){mobileEntry.hidden=false;mobileEntry.href='?desktop=1';mobileEntry.textContent='PC 앱 설치 안내';}
+    return;
+  }
   if (/Windows/i.test(ua)) {
     setDownload({
       href: 'https://clipbridge.duckdns.org/updates/0.5.8/Clipbridge_0.5.8_x64-setup.exe',

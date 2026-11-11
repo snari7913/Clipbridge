@@ -1,6 +1,6 @@
 [package]
 name = "clipbridge"
-version = "0.5.8"
+version = "0.5.9"
 description = "Native clipboard sync for Windows and macOS"
 authors = ["Clipbridge"]
 edition = "2024"
@@ -13,6 +13,7 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2.5.3", features = [] }
 
 [dependencies]
+tokio = { version = "1", features = ["sync", "macros", "time"] }
 arboard = "3.6.1"
 hostname = "0.4.1"
 mime_guess = "2.0.5"

@@ -58,7 +58,7 @@ test('issuing a code does not switch recipients; claiming switches only to the a
   assert.equal(ui.get('friendCodeInput').value, '');
   assert.equal(ui.get('createFriendCode').disabled, true);
   assert.equal(ui.get('friendCodeDisplay').classList.contains('hidden'), true);
-  assert.equal(ui.get('friendMessage').textContent, '친구 연결 중…');
+  assert.equal(ui.get('friendMessage').textContent, '기기 연결 중…');
   ui.controller.setPeerConnected(true);
   assert.equal(ui.get('friendMessage').textContent, '기기와 연결됐어요');
   await ui.get('friendDisconnect').handlers.click();
