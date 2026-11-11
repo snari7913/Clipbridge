@@ -138,7 +138,7 @@ h1 span { display: block; white-space: nowrap; }
   .wrap { width: min(100% - 36px, 1180px); }
   .nav { min-height: 76px; }
   nav { gap: 17px; }
-  .nav nav > a:not(.nav-download):not(.nav-mobile) { display: none; }
+  body:not(.legal-page) .nav nav > a:not(.nav-download):not(.nav-mobile) { display: none; }
   .hero { padding-block: 62px 78px; gap: 48px; }
   h1 { font-size: clamp(38px, 10.5vw, 52px); }
   h1 span { white-space: normal; }
