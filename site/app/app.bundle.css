@@ -1,10 +1,12 @@
 /* site/ui-foundation.css */
 :root {
-  --cb-ink:#1e293b;
+  --cb-ink:#1e3b38;
   --cb-muted:#64748b;
-  --cb-primary:#2563eb;
-  --cb-soft:#eff6ff;
-  --cb-line:#d6e1f0;
+  --cb-primary:#1eb8aa;
+  --cb-on-primary:#123b37;
+  --cb-accent-ink:#087c71;
+  --cb-soft:#edf9f7;
+  --cb-line:#d9e7e4;
   --cb-card:rgba(255,255,255,.75);
   --cb-radius:22px;
   color: var(--cb-ink);
@@ -28,7 +30,7 @@ button:focus-visible,
 a:focus-visible,
 summary:focus-visible,
 input:focus-visible {
-  outline: 3px solid #2563eb;
+  outline: 3px solid var(--cb-accent-ink);
   outline-offset: 3px;
 }
 .google-button,
@@ -43,7 +45,7 @@ input:focus-visible {
   border-radius: 999px;
   border: 1px solid var(--cb-primary);
   background: var(--cb-primary);
-  color: #fff;
+  color: var(--cb-on-primary);
   font-size: 13px;
   font-weight: 500;
   line-height: 1.4;
@@ -76,7 +78,7 @@ input:focus-visible {
 .menu-logout {
   background: #ffffffa6;
   border-color: var(--cb-line);
-  color: var(--cb-primary);
+  color: var(--cb-accent-ink);
 }
 button:disabled {
   opacity: .55;
@@ -113,7 +115,7 @@ button[aria-busy=true] {
   align-items: center;
   padding: 4px 8px;
   border-radius: 6px;
-  color: #1e40af;
+  color: #087c71;
   background: var(--cb-soft);
   font-size: 11px;
   font-weight: 500;
@@ -131,7 +133,7 @@ button[aria-busy=true] {
   display: inline-flex;
   align-items: center;
   min-height: 36px;
-  color: var(--cb-primary);
+  color: var(--cb-accent-ink);
   font-size: 13px;
   text-decoration: underline;
   text-underline-offset: 4px;
@@ -165,7 +167,7 @@ button[aria-busy=true] {
   color: #9b382e;
 }
 .file-transfer [role=status][data-tone=success] {
-  color: #283e64;
+  color: #28645f;
 }
 .transfer-progress {
   grid-column: 1/-1;
@@ -176,7 +178,7 @@ button[aria-busy=true] {
   display: block;
   width: 100%;
   height: 7px;
-  accent-color: var(--cb-primary);
+  accent-color: var(--cb-accent-ink);
 }
 .transfer-progress > div {
   display: flex;
@@ -193,7 +195,7 @@ button[aria-busy=true] {
   border-radius: 999px;
   padding: 7px 14px;
   background: #fff;
-  color: var(--cb-primary);
+  color: var(--cb-accent-ink);
 }
 .file-transfer {
   flex-wrap: wrap;
@@ -222,7 +224,7 @@ button[aria-busy=true] {
   border: 0;
   border-radius: 50%;
   background: var(--cb-soft);
-  color: var(--cb-primary);
+  color: var(--cb-accent-ink);
 }
 .account-dropdown {
   color: var(--cb-ink);
@@ -306,7 +308,7 @@ button[aria-busy=true] {
   padding: 4px;
   border: 1px solid var(--cb-line);
   border-radius: 999px;
-  background: #eaf1fc;
+  background: #eafcfa;
   margin: 14px 0 18px;
 }
 .friend-tabs button {
@@ -322,8 +324,8 @@ button[aria-busy=true] {
 }
 .friend-tabs button[aria-selected=true] {
   background: #fff;
-  color: var(--cb-primary);
-  box-shadow: 0 2px 5px #212b3c08;
+  color: var(--cb-accent-ink);
+  box-shadow: 0 2px 5px #213c3a08;
 }
 .friend-code-display {
   gap: 10px;
@@ -394,12 +396,12 @@ button[aria-busy=true] {
   border: 1px solid #ffffffdc;
   border-radius: 30px;
   background: #f5f6f9;
-  color: #1e293b;
-  box-shadow: 0 24px 80px #212c3f26;
+  color: #1e3b38;
+  box-shadow: 0 24px 80px #213f3c26;
   overflow: auto;
 }
 .device-choice-dialog::backdrop {
-  background: #20283638;
+  background: #20363438;
   backdrop-filter: blur(5px);
   -webkit-backdrop-filter: blur(5px);
 }
@@ -465,7 +467,7 @@ button[aria-busy=true] {
   font-size: 11px;
 }
 .device-choice-item:hover {
-  background: #e8ecf2;
+  background: #e8f2f1;
   border-color: #8292ad;
 }
 .device-choice-item:disabled {
@@ -492,7 +494,7 @@ button[aria-busy=true] {
   cursor: pointer;
 }
 .device-choice-dialog :focus-visible {
-  outline: 3px solid #2563eb;
+  outline: 3px solid #1eb8aa;
   outline-offset: 3px;
 }
 @supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
