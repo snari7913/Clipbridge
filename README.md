@@ -136,6 +136,8 @@ Apply `supabase/device-selection.sql` before deploying the web/API and desktop a
 
 The renderer build emits `src/renderer.bundle.css` and `site/app/app.bundle.css` from the shared selection stylesheet. Both HTML entry points must load these assets.
 
-### 공개 버전과 업데이트 비교 번호
+### 버전 규칙
 
-현재 공개 버전은 `package.json`의 `releaseVersion`(0.5.2)입니다. 기존 0.5.10 설치본이 자동 업데이트를 계속 받을 수 있도록 Tauri·Cargo·package의 내부 비교 번호는 0.5.20을 사용합니다. 0.5 계열의 내부 패치 번호 20은 공개 2.0, 21은 공개 2.1을 뜻하며, 마지막 0은 표기에서 생략합니다. 앱 업데이트 안내·웹 다운로드 안내·공개 파일명은 공개 버전을 사용하고, 업데이트 매니페스트의 `version`과 저장 경로는 내부 비교 번호를 유지합니다. 기존 설치본의 첫 업데이트 알림에는 내부 비교 번호가 표시될 수 있습니다.
+이번에 공개한 민트 테마 업데이트는 **0.5.2 그대로 유지**합니다. 다음 업데이트부터 표시 버전과 실제 package·Cargo·Tauri·설치 파일·업데이트 매니페스트 버전을 모두 **0.5.3 → 0.5.4 → 0.5.5 → 0.5.6** 순서로 통일합니다. 이후 배포에 별도 표시 버전이나 숨겨진 호환 번호를 사용하지 않습니다. 버전 규칙만 기록하는 변경으로 현재 버전을 올리거나 새 업데이트를 배포하지 않습니다.
+
+현재 공개된 0.5.2는 이전 호환 처리로 내부 번호 0.5.20을 사용합니다. 해당 설치본을 다음 실제 0.5.3으로 옮길 때는 한 번 수동 설치가 필요하며, 이후 0.5.4부터는 정상적인 버전 증가로 자동 업데이트됩니다. 이전에 같은 번호로 공개한 서명 설치 파일은 다음 배포 때 덮어쓰지 않고 보존해야 합니다.
