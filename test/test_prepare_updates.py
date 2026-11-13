@@ -62,6 +62,25 @@ class UpdaterPublicationTest(unittest.TestCase):
             self.assertTrue(platform['url'].startswith('https://example.com/updates/0.4.0/'))
             self.assertTrue(base64.b64decode(platform['signature']).startswith(b'untrusted comment:'))
 
+    def test_public_label_preserves_the_signed_updater_version(self):
+        (self.root / 'package.json').write_text('{"version":"0.4.0","releaseVersion":"0.3.3"}')
+        (self.root / 'site/platform.js').write_text("details: 'Windows · 베타 0.3.2.1'")
+        manifest = updater.prepare(self.artifacts, self.root)
+        self.assertIn('베타 0.3.3', (self.root / 'site/platform.js').read_text())
+        self.assertNotIn('0.3.3.1', (self.root / 'site/platform.js').read_text())
+        self.assertEqual(manifest['version'], '0.4.0')
+        self.assertEqual(manifest['display_version'], '0.3.3')
+        self.assertTrue(manifest['platforms']['windows-x86_64']['url'].endswith('/0.4.0/Clipbridge_0.3.3_x64-setup.exe'))
+        copied = self.root / 'site/updates/0.4.0/Clipbridge_0.3.3_x64-setup.exe'
+        self.assertTrue(copied.exists())
+        subprocess.run(['minisign', '-Vm', str(copied), '-x', str(self.windows) + '.minisig', '-p', str(self.public)], check=True, capture_output=True)
+
+    def test_unsafe_public_label_never_changes_the_manifest(self):
+        (self.root / 'package.json').write_text('{"version":"0.4.0","releaseVersion":"../invalid"}')
+        with self.assertRaises(ValueError):
+            updater.prepare(self.artifacts, self.root)
+        self.assert_unpublished()
+
     def test_tampered_installer_never_changes_public_manifest(self):
         self.windows.write_bytes(self.windows.read_bytes() + b'tampered')
         with self.assertRaises(subprocess.CalledProcessError):

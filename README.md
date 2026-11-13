@@ -135,3 +135,7 @@ GitHub에서 자동 업데이트를 배포하려면 같은 개인 키를 저장�
 Apply `supabase/device-selection.sql` before deploying the web/API and desktop app. It adds server-controlled reciprocal device pairs and optional file recipient metadata. A single available peer connects automatically. If additional devices join before a pair is confirmed, the clients pause transfer and ask the user to choose one peer. Explicit selection updates both ends atomically and releases their previous partners; PC-to-PC connections remain supported. The menu can reopen the selector. Selection updates use the account's private broadcast channel plus periodic recovery, and file recovery filters both sender and recipient. Cross-account temporary-code connections keep their existing explicit peer.
 
 The renderer build emits `src/renderer.bundle.css` and `site/app/app.bundle.css` from the shared selection stylesheet. Both HTML entry points must load these assets.
+
+### 공개 버전과 업데이트 비교 번호
+
+현재 공개 버전은 `package.json`의 `releaseVersion`(0.5.2)입니다. 기존 0.5.10 설치본이 자동 업데이트를 계속 받을 수 있도록 Tauri·Cargo·package의 내부 비교 번호는 0.5.20을 사용합니다. 0.5 계열의 내부 패치 번호 20은 공개 2.0, 21은 공개 2.1을 뜻하며, 마지막 0은 표기에서 생략합니다. 앱 업데이트 안내·웹 다운로드 안내·공개 파일명은 공개 버전을 사용하고, 업데이트 매니페스트의 `version`과 저장 경로는 내부 비교 번호를 유지합니다. 기존 설치본의 첫 업데이트 알림에는 내부 비교 번호가 표시될 수 있습니다.

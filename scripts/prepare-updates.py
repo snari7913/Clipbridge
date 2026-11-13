@@ -15,7 +15,11 @@ from urllib.parse import urlsplit
 
 def prepare(artifacts, root):
     artifacts, root = Path(artifacts), Path(root)
-    version = json.loads((root / 'package.json').read_text())['version']
+    package = json.loads((root / 'package.json').read_text())
+    version = package['version']
+    release_version = package.get('releaseVersion', version)
+    if not re.fullmatch(r'\d+\.\d+\.\d+(?:\.\d+)?', release_version):
+        raise ValueError('Invalid public release version')
     config = json.loads((root / 'src-tauri/tauri.conf.json').read_text())
     if config['version'] != version:
         raise ValueError('App and package versions differ')
@@ -53,8 +57,8 @@ def prepare(artifacts, root):
     destination = root / 'site/updates' / version
     destination.mkdir(parents=True, exist_ok=True)
     names = {
-        'windows-x86_64': f'Clipbridge_{version}_x64-setup.exe',
-        'darwin-aarch64': f'Clipbridge-{version}-darwin-aarch64.app.tar.gz',
+        'windows-x86_64': f'Clipbridge_{release_version}_x64-setup.exe',
+        'darwin-aarch64': f'Clipbridge-{release_version}-darwin-aarch64.app.tar.gz',
     }
     platforms = {}
     for platform, binary in binaries.items():
@@ -64,6 +68,7 @@ def prepare(artifacts, root):
         platforms[platform] = {'url': f'{base_url}/{version}/{name}', 'signature': signatures[platform]}
     manifest = {
         'version': version,
+        'display_version': release_version,
         'notes': (root / 'site/updates/notes.txt').read_text().strip() if (root / 'site/updates/notes.txt').exists() else 'Clipbridge 새 버전 업데이트',
         'pub_date': datetime.now(timezone.utc).isoformat(),
         'platforms': platforms,
@@ -74,13 +79,13 @@ def prepare(artifacts, root):
         source = platform_script.read_text()
         source = re.sub(r"href: '[^']*Clipbridge_[^']*x64-setup\.exe'", f"href: '{platforms['windows-x86_64']['url']}'", source)
         source = re.sub(r"href: '[^']*(?:darwin-aarch64\.app\.tar\.gz|aarch64\.dmg)'", f"href: '{platforms['darwin-aarch64']['url']}'", source)
-        source = re.sub(r'베타 \d+\.\d+\.\d+', f'베타 {version}', source)
+        source = re.sub(r'베타 \d+\.\d+\.\d+(?:\.\d+)?', f'베타 {release_version}', source)
         platform_script.write_text(source)
     index = root / 'site/index.html'
     if index.exists():
         source = index.read_text()
         source = re.sub(r'href="[^"]*Clipbridge[^\"]*(?:darwin-aarch64\.app\.tar\.gz|aarch64\.dmg)"', f'href="{platforms["darwin-aarch64"]["url"]}"', source)
-        source = re.sub(r'Apple Silicon · 베타 \d+\.\d+\.\d+', f'Apple Silicon · 베타 {version}', source)
+        source = re.sub(r'Apple Silicon · 베타 \d+\.\d+\.\d+(?:\.\d+)?', f'Apple Silicon · 베타 {release_version}', source)
         index.write_text(source)
     return manifest
 

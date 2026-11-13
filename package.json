@@ -1,7 +1,7 @@
 {
   "name": "clipbridge",
   "productName": "Clipbridge",
-  "version": "0.5.11",
+  "version": "0.5.20",
   "description": "Account-based clipboard sync for Windows and macOS",
   "type": "module",
   "scripts": {
@@ -26,5 +26,6 @@
   "devDependencies": {
     "@tauri-apps/cli": "2.12.1",
     "esbuild": "0.28.2"
-  }
+  },
+  "releaseVersion": "0.5.2"
 }
