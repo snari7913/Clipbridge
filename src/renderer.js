@@ -113,7 +113,7 @@ function setBadge(text, online = false) {
 
 function showMessage(text, isError = false) {
   $('#authMessage').textContent = text;
-  $('#authMessage').style.color = isError ? '#a33c2e' : '#08675d';
+  $('#authMessage').style.color = isError ? '#a33c2e' : '#1e40af';
 }
 
 async function checkForUpdate() {

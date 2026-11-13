@@ -1,36 +1,36 @@
-:root { --cb-ink:#243a30; --cb-muted:#5e7165; --cb-green:#254b3e; --cb-soft:#e7f0e9; --cb-line:#d5e1d7; --cb-card:rgba(255,255,255,.75); --cb-radius:22px; color:var(--cb-ink); }
+:root { --cb-ink:#1e293b; --cb-muted:#64748b; --cb-primary:#2563eb; --cb-soft:#eff6ff; --cb-line:#d6e1f0; --cb-card:rgba(255,255,255,.75); --cb-radius:22px; color:var(--cb-ink); }
 button,input,a,summary { -webkit-tap-highlight-color:transparent; }
 button,input { font:inherit; } button,a,summary { touch-action:manipulation; }
-button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible { outline:3px solid #398b70; outline-offset:3px; }
-.google-button,.primary-button,.main-button,.file-button,.friend-button,.menu-logout,.primary { min-height:44px; padding:11px 18px; border-radius:999px; border:1px solid var(--cb-green); background:var(--cb-green); color:#fff; font-size:13px; font-weight:500; line-height:1.4; box-shadow:none; cursor:pointer; }
+button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible { outline:3px solid #2563eb; outline-offset:3px; }
+.google-button,.primary-button,.main-button,.file-button,.friend-button,.menu-logout,.primary { min-height:44px; padding:11px 18px; border-radius:999px; border:1px solid var(--cb-primary); background:var(--cb-primary); color:#fff; font-size:13px; font-weight:500; line-height:1.4; box-shadow:none; cursor:pointer; }
 .google-button { display:flex; justify-content:center; align-items:center; gap:10px; width:100%; min-height:48px; background:#fff; border-color:var(--cb-line); color:var(--cb-ink); margin-top:24px; }
 .google-button svg { flex:0 0 auto; width:20px; height:20px; }
 .auth-panel .google-button,.login-methods .google-button { margin-top:22px; }
-.friend-button.secondary,.file-button.secondary,.menu-logout { background:#ffffffa6; border-color:var(--cb-line); color:var(--cb-green); }
+.friend-button.secondary,.file-button.secondary,.menu-logout { background:#ffffffa6; border-color:var(--cb-line); color:var(--cb-primary); }
 button:disabled { opacity:.55; cursor:not-allowed; }
 button[aria-busy=true] { cursor:progress; }
 .email-form input,.friend-join-form input,.account-dropdown input { min-height:46px; border:1px solid var(--cb-line); border-radius:12px; color:var(--cb-ink); background:#ffffffce; padding:11px 13px; box-shadow:none; }
 .email-form label { color:var(--cb-muted); font-size:13px; }
 .privacy-note,.message,.hint { color:var(--cb-muted); font-size:12px; line-height:1.7; word-break:keep-all; }
-.pro-label { display:inline-flex; align-items:center; padding:4px 8px; border-radius:6px; color:#2d624b; background:var(--cb-soft); font-size:11px; font-weight:500; line-height:1.4; letter-spacing:0; }
+.pro-label { display:inline-flex; align-items:center; padding:4px 8px; border-radius:6px; color:#1e40af; background:var(--cb-soft); font-size:11px; font-weight:500; line-height:1.4; letter-spacing:0; }
 #proStatus,.pro-card p { color:var(--cb-muted); font-size:13px; line-height:1.65; }
-.pro-card a,.text-link { display:inline-flex; align-items:center; min-height:36px; color:var(--cb-green); font-size:13px; text-decoration:underline; text-underline-offset:4px; }
+.pro-card a,.text-link { display:inline-flex; align-items:center; min-height:36px; color:var(--cb-primary); font-size:13px; text-decoration:underline; text-underline-offset:4px; }
 .file-transfer,.received-file,.pro-card { border-radius:var(--cb-radius); }
 .file-transfer.is-locked { padding-block:14px; }
 .file-transfer.is-locked #fileTransferStatus { display:none; }
 .file-transfer.is-locked h3 { margin-top:6px; }
 .file-transfer h3,.pro-card h3 { margin:7px 0 4px; }
 .file-transfer p,.received-file small { white-space:normal; overflow:visible; font-size:12px; line-height:1.65; }
-.file-transfer [role=status][data-tone=error] { color:#9b382e; } .file-transfer [role=status][data-tone=success] { color:#286449; }
+.file-transfer [role=status][data-tone=error] { color:#9b382e; } .file-transfer [role=status][data-tone=success] { color:#283e64; }
 .transfer-progress { grid-column:1/-1; width:100%; margin-top:12px; }
-.transfer-progress progress { display:block; width:100%; height:7px; accent-color:var(--cb-green); }
+.transfer-progress progress { display:block; width:100%; height:7px; accent-color:var(--cb-primary); }
 .transfer-progress > div { display:flex; justify-content:space-between; gap:12px; align-items:center; margin-top:10px; color:var(--cb-muted); font-size:12px; }
-.transfer-progress button { min-height:36px; border:1px solid var(--cb-line); border-radius:999px; padding:7px 14px; background:#fff; color:var(--cb-green); }
+.transfer-progress button { min-height:36px; border:1px solid var(--cb-line); border-radius:999px; padding:7px 14px; background:#fff; color:var(--cb-primary); }
 .file-transfer { flex-wrap:wrap; }
 .menu-glyph { display:block; width:20px; height:20px; }
 .menu-glyph > svg,.icon-button > svg { display:block; width:20px; height:20px; }
 .account-menu > summary { width:44px; height:44px; }
-.drawer-heading .icon-button { display:grid; place-items:center; width:32px; height:32px; padding:6px; border:0; border-radius:50%; background:var(--cb-soft); color:var(--cb-green); }
+.drawer-heading .icon-button { display:grid; place-items:center; width:32px; height:32px; padding:6px; border:0; border-radius:50%; background:var(--cb-soft); color:var(--cb-primary); }
 .account-dropdown { color:var(--cb-ink); }
 .account-dropdown .friend-button { border-radius:999px; min-height:44px; }
 #testerInviteResult { margin:18px 0 0; padding:14px 12px; border:1px solid var(--cb-line); border-radius:16px; background:#ffffff73; }
@@ -47,9 +47,9 @@ button[aria-busy=true] { cursor:progress; }
 .friend-panel > summary { min-height:56px; }
 .friend-panel > summary span { font-size:12px; }
 .friend-heading { display:block; } .friend-heading p { margin:14px 0; color:var(--cb-muted); font-size:13px; line-height:1.7; word-break:keep-all; }
-.friend-tabs { display:flex; gap:4px; padding:4px; border:1px solid var(--cb-line); border-radius:999px; background:#eaf0eb; margin:14px 0 18px; }
+.friend-tabs { display:flex; gap:4px; padding:4px; border:1px solid var(--cb-line); border-radius:999px; background:#eaf1fc; margin:14px 0 18px; }
 .friend-tabs button { flex:1; min-height:38px; padding:8px 12px; border:0; border-radius:999px; background:transparent; color:var(--cb-muted); font-size:13px; cursor:pointer; }
-.friend-tabs button[aria-selected=true] { background:#fff; color:var(--cb-green); box-shadow:0 2px 5px #213c2e08; }
+.friend-tabs button[aria-selected=true] { background:#fff; color:var(--cb-primary); box-shadow:0 2px 5px #212b3c08; }
 .friend-code-display { gap:10px; padding:12px 0 0; margin:0; }
 .friend-code-display output { font-size:20px; letter-spacing:.07em; color:var(--cb-ink); }
 .friend-code-display small { font-size:12px; }

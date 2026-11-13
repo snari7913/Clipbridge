@@ -1,10 +1,10 @@
 /* site/ui-foundation.css */
 :root {
-  --cb-ink:#243a30;
-  --cb-muted:#5e7165;
-  --cb-green:#254b3e;
-  --cb-soft:#e7f0e9;
-  --cb-line:#d5e1d7;
+  --cb-ink:#1e293b;
+  --cb-muted:#64748b;
+  --cb-primary:#2563eb;
+  --cb-soft:#eff6ff;
+  --cb-line:#d6e1f0;
   --cb-card:rgba(255,255,255,.75);
   --cb-radius:22px;
   color: var(--cb-ink);
@@ -28,7 +28,7 @@ button:focus-visible,
 a:focus-visible,
 summary:focus-visible,
 input:focus-visible {
-  outline: 3px solid #398b70;
+  outline: 3px solid #2563eb;
   outline-offset: 3px;
 }
 .google-button,
@@ -41,8 +41,8 @@ input:focus-visible {
   min-height: 44px;
   padding: 11px 18px;
   border-radius: 999px;
-  border: 1px solid var(--cb-green);
-  background: var(--cb-green);
+  border: 1px solid var(--cb-primary);
+  background: var(--cb-primary);
   color: #fff;
   font-size: 13px;
   font-weight: 500;
@@ -76,7 +76,7 @@ input:focus-visible {
 .menu-logout {
   background: #ffffffa6;
   border-color: var(--cb-line);
-  color: var(--cb-green);
+  color: var(--cb-primary);
 }
 button:disabled {
   opacity: .55;
@@ -113,7 +113,7 @@ button[aria-busy=true] {
   align-items: center;
   padding: 4px 8px;
   border-radius: 6px;
-  color: #2d624b;
+  color: #1e40af;
   background: var(--cb-soft);
   font-size: 11px;
   font-weight: 500;
@@ -131,7 +131,7 @@ button[aria-busy=true] {
   display: inline-flex;
   align-items: center;
   min-height: 36px;
-  color: var(--cb-green);
+  color: var(--cb-primary);
   font-size: 13px;
   text-decoration: underline;
   text-underline-offset: 4px;
@@ -165,7 +165,7 @@ button[aria-busy=true] {
   color: #9b382e;
 }
 .file-transfer [role=status][data-tone=success] {
-  color: #286449;
+  color: #283e64;
 }
 .transfer-progress {
   grid-column: 1/-1;
@@ -176,7 +176,7 @@ button[aria-busy=true] {
   display: block;
   width: 100%;
   height: 7px;
-  accent-color: var(--cb-green);
+  accent-color: var(--cb-primary);
 }
 .transfer-progress > div {
   display: flex;
@@ -193,7 +193,7 @@ button[aria-busy=true] {
   border-radius: 999px;
   padding: 7px 14px;
   background: #fff;
-  color: var(--cb-green);
+  color: var(--cb-primary);
 }
 .file-transfer {
   flex-wrap: wrap;
@@ -222,7 +222,7 @@ button[aria-busy=true] {
   border: 0;
   border-radius: 50%;
   background: var(--cb-soft);
-  color: var(--cb-green);
+  color: var(--cb-primary);
 }
 .account-dropdown {
   color: var(--cb-ink);
@@ -306,7 +306,7 @@ button[aria-busy=true] {
   padding: 4px;
   border: 1px solid var(--cb-line);
   border-radius: 999px;
-  background: #eaf0eb;
+  background: #eaf1fc;
   margin: 14px 0 18px;
 }
 .friend-tabs button {
@@ -322,8 +322,8 @@ button[aria-busy=true] {
 }
 .friend-tabs button[aria-selected=true] {
   background: #fff;
-  color: var(--cb-green);
-  box-shadow: 0 2px 5px #213c2e08;
+  color: var(--cb-primary);
+  box-shadow: 0 2px 5px #212b3c08;
 }
 .friend-code-display {
   gap: 10px;
@@ -393,13 +393,13 @@ button[aria-busy=true] {
   padding: 0;
   border: 1px solid #ffffffdc;
   border-radius: 30px;
-  background: #f5f9f6;
-  color: #243a30;
-  box-shadow: 0 24px 80px #213f3426;
+  background: #f5f6f9;
+  color: #1e293b;
+  box-shadow: 0 24px 80px #212c3f26;
   overflow: auto;
 }
 .device-choice-dialog::backdrop {
-  background: #20362c38;
+  background: #20283638;
   backdrop-filter: blur(5px);
   -webkit-backdrop-filter: blur(5px);
 }
@@ -409,7 +409,7 @@ button[aria-busy=true] {
 .device-choice-sheet header > p:first-child {
   margin: 0 0 10px;
   font-size: 13px;
-  color: #557365;
+  color: #556073;
 }
 .device-choice-sheet h2 {
   margin: 0;
@@ -420,7 +420,7 @@ button[aria-busy=true] {
 }
 .device-choice-description {
   margin: 14px 0 0;
-  color: #63756a;
+  color: #636a75;
   font-size: 13px;
   line-height: 1.8;
   word-break: keep-all;
@@ -436,10 +436,10 @@ button[aria-busy=true] {
   gap: 16px;
   width: 100%;
   padding: 17px 19px;
-  border: 1px solid #dce5dd;
+  border: 1px solid #dcdfe5;
   border-radius: 20px;
   background: #ffffffb3;
-  color: #304f3d;
+  color: #303b4f;
   text-align: left;
   font: inherit;
   cursor: pointer;
@@ -461,12 +461,12 @@ button[aria-busy=true] {
   font-weight: 550;
 }
 .device-choice-item small {
-  color: #6d7d71;
+  color: #6d737d;
   font-size: 11px;
 }
 .device-choice-item:hover {
-  background: #e8f2eb;
-  border-color: #82ad97;
+  background: #e8ecf2;
+  border-color: #8292ad;
 }
 .device-choice-item:disabled {
   opacity: .6;
@@ -475,7 +475,7 @@ button[aria-busy=true] {
 .device-choice-message {
   min-height: 18px;
   margin: 14px 0;
-  color: #60776a;
+  color: #606877;
   font-size: 12px;
   line-height: 1.7;
 }
@@ -486,25 +486,25 @@ button[aria-busy=true] {
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: #6d7d71;
+  color: #6d737d;
   font: inherit;
   font-size: 12px;
   cursor: pointer;
 }
 .device-choice-dialog :focus-visible {
-  outline: 3px solid #399e85;
+  outline: 3px solid #2563eb;
   outline-offset: 3px;
 }
 @supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
   .device-choice-dialog {
-    background: #f5f9f6dc;
+    background: #f5f6f9dc;
     backdrop-filter: blur(20px);
     -webkit-backdrop-filter: blur(20px);
   }
 }
 @media (prefers-reduced-transparency: reduce) {
   .device-choice-dialog {
-    background: #f5f9f6;
+    background: #f5f6f9;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }
