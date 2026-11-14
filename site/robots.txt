@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /.netlify/
+Disallow: /netlify/
+Disallow: /updates/
+Disallow: /download/
+Disallow: /downloads/
+
+Sitemap: https://clipbridge.duckdns.org/sitemap.xml
