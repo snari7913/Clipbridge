@@ -31,20 +31,22 @@ class LegacyBridgeTest(unittest.TestCase):
         self.current={'version':'0.5.3','notes':'새 버전을 사용할 수 있습니다.','platforms':platforms}
         (self.updates/'current.json').write_text(json.dumps(self.current));self.previous='{"version":"0.5.20"}\n';(self.updates/'latest.json').write_text(self.previous)
     def write_config(self): (self.root/'src-tauri/tauri.conf.json').write_text(json.dumps(self.config))
-    def sign(self,path,version='0.5.21'):
+    def sign(self,path,version='0.5.21-bridge.1'):
         subprocess.run(['minisign','-S','-s',str(self.private),'-m',str(path),'-t',f'timestamp:1\tfile:{path.name}\tversion:{version}'],check=True,capture_output=True)
         Path(str(path)+'.sig').write_bytes(base64.b64encode(Path(str(path)+'.minisig').read_bytes()))
     def test_old_clients_migrate_to_real_three_then_stop_checking_the_bridge(self):
         result=bridge.prepare(self.root,self.sign)
-        self.assertGreater(tuple(map(int,result['version'].split('.'))),(0,5,20))
+        self.assertGreater(tuple(map(int,result['version'].split('-')[0].split('.'))),(0,5,20))
         self.assertEqual(self.current['version'],'0.5.3')
+        self.assertIn('0.5.3',result['notes'])
         self.assertEqual(json.loads((self.updates/'current.json').read_text()),self.current)
         for platform,entry in result['platforms'].items():
             copied=self.root/'site'/entry['url'].split('example.com/')[1]
             original=self.root/'site'/self.current['platforms'][platform]['url'].split('example.com/')[1]
             self.assertEqual(copied.read_bytes(),original.read_bytes())
-            self.assertEqual(bridge.verified_signature(copied,Path(str(copied)+'.sig'),self.public.read_text().splitlines()[-1],'0.5.21'),entry['signature'])
+            self.assertEqual(bridge.verified_signature(copied,Path(str(copied)+'.sig'),self.public.read_text().splitlines()[-1],'0.5.21-bridge.1'),entry['signature'])
             with self.assertRaises(ValueError): bridge.verified_signature(copied,Path(str(copied)+'.sig'),self.public.read_text().splitlines()[-1],'0.5.3')
+            with self.assertRaises(ValueError): bridge.verified_signature(copied,Path(str(copied)+'.sig'),self.public.read_text().splitlines()[-1],'0.5.21')
         self.assertEqual(json.loads((self.root/'package.json').read_text())['version'],'0.5.3')
     def test_same_feed_is_rejected_to_prevent_endless_reinstallation(self):
         self.config['plugins']['updater']['endpoints']=['https://example.com/updates/latest.json'];self.write_config()

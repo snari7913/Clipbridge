@@ -1,7 +1,7 @@
 """Re-sign actual 0.5.3 for legacy clients, without changing its app version.
 
 The old clients compare latest.json against 0.5.20. The bridge is signed for
-protocol 0.5.21 and installs the real 0.5.3 app, which reads current.json instead.
+protocol 0.5.21-bridge.1 and installs the real 0.5.3 app, which reads current.json instead.
 """
 import base64
 from datetime import datetime, timezone
@@ -14,7 +14,7 @@ import sys
 import tempfile
 from urllib.parse import urlsplit
 
-BRIDGE_VERSION = '0.5.21'
+BRIDGE_VERSION = '0.5.21-bridge.1'
 TARGET_VERSION = '0.5.3'
 
 
@@ -79,7 +79,7 @@ def prepare(root, signer=None):
             shutil.copyfile(temporary / binary.name, destination / binary.name)
             (destination / (binary.name + '.sig')).write_text(signatures[platform] + '\n')
             platforms[platform] = {'url': f'{base}/{relative.as_posix()}/{binary.name}', 'signature': signatures[platform]}
-        manifest = {'version': BRIDGE_VERSION, 'notes': current['notes'], 'pub_date': datetime.now(timezone.utc).isoformat(), 'platforms': platforms}
+        manifest = {'version': BRIDGE_VERSION, 'notes': f'Clipbridge {TARGET_VERSION}을 자동으로 설치합니다.', 'pub_date': datetime.now(timezone.utc).isoformat(), 'platforms': platforms}
         (root / 'site/updates/latest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n')
     return manifest
 
