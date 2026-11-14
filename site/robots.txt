@@ -8,3 +8,4 @@ Disallow: /download/
 Disallow: /downloads/
 
 Sitemap: https://clipbridge.duckdns.org/sitemap.xml
+Sitemap: https://clipbridge.duckdns.org/sitemap.txt

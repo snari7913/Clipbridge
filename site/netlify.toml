@@ -111,3 +111,10 @@
   for = "/invite/*"
   [headers.values]
     X-Robots-Tag = "noindex, nofollow"
+
+# A text sitemap is a Google-supported alternative and a fresh fetch URL.
+[[headers]]
+  for = "/sitemap.txt"
+  [headers.values]
+    Content-Type = "text/plain; charset=utf-8"
+    Cache-Control = "public, max-age=0, must-revalidate"
