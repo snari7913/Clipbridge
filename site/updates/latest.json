@@ -1,15 +1,15 @@
 {
-  "version": "0.5.3",
-  "notes": "새 버전을 사용할 수 있습니다.",
-  "pub_date": "2026-11-14T09:36:47.866916+00:00",
+  "version": "0.5.21-bridge.1",
+  "notes": "Clipbridge 0.5.3을 자동으로 설치합니다.",
+  "pub_date": "2026-11-14T10:14:09.542647+00:00",
   "platforms": {
     "windows-x86_64": {
-      "url": "https://clipbridge.duckdns.org/updates/0.5.3/ec7f08d22094/Clipbridge_0.5.3_x64-setup.exe",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSY05GaTdzY0ZmcjR2TnJxZnhmNXhZYm02UEFHakF5clU1Z3VzTk43b01PTUxIdGtsbC8wTzNkcFk3S2FrdjAxdnl3NExTSHM2enVYZG1sWlBlWUd0NmtJVVFLRThjeHc0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk0NjQ4OTc3CWZpbGU6Q2xpcGJyaWRnZV8wLjUuM194NjQtc2V0dXAuZXhlCXZlcnNpb246MC41LjMKaTR4aEt1M1lJK0dXNGtNczN1WGZzVTlseENyamhHWkgrbEZHOHVMNG1VaXJzUDFmYno3VXZrM0YwU21KZzVCeFNxZWcwbFgzMVE4K0xGeGNhT1JSQUE9PQo="
+      "url": "https://clipbridge.duckdns.org/updates/bridge/0.5.21-bridge.1/6759d41ed814/Clipbridge_0.5.3_x64-setup.exe",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSY05GaTdzY0ZmcjhSTGtiWStLNk51OVNvRDZIaGQvZmh6OGNKdzFobjA5a1kwbFJiRENiR3BFT1BBT0syS1dxM1hoaGpSVFpUWWVZaU8xM0t5dmFZSmVtSWtEOEVudEFJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk0NjUxMjQ5CWZpbGU6Q2xpcGJyaWRnZV8wLjUuM194NjQtc2V0dXAuZXhlCXZlcnNpb246MC41LjIxLWJyaWRnZS4xCm5wQ3RHdlRaRmdaSllsem5Gdnp3MmxrOWR6R210TXZvdWpYaG5yNmFmOXA4OFkvUzJrS2d3amE5KzFLNDdlaHlaU2l2a3JBTnB5eEo2emRGZWtGb0NRPT0K"
     },
     "darwin-aarch64": {
-      "url": "https://clipbridge.duckdns.org/updates/0.5.3/ec7f08d22094/Clipbridge-0.5.3-darwin-aarch64.app.tar.gz",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSY05GaTdzY0ZmcjdYM1RWODRZclJNb0pxNFJQT1ZERHFyZzd5bERPU25jVjZlYWR3Nmd0ekdQRk82alJodE9SeFZNSTVnRnJuQ2Vud0I4cDhoQ3dRTHFZUmpKcnBXc2dBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk0NjQ4NzI4CWZpbGU6Q2xpcGJyaWRnZS5hcHAudGFyLmd6CXZlcnNpb246MC41LjMKeHJJcVA5MXk5aGlrRGU2UDEzTlY0SnhhQ3NrZ04wZ1dqZFd3TTIwNmtFTlBoMnJBWDFmL0wxTDZ1ZitTa0ZkZE1BQlNXTEZZcXcrYThUQ2hWM0FaQlE9PQo="
+      "url": "https://clipbridge.duckdns.org/updates/bridge/0.5.21-bridge.1/6759d41ed814/Clipbridge-0.5.3-darwin-aarch64.app.tar.gz",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSY05GaTdzY0Zmci9pMFRpb1lKcjdVL25IRUFhbW1UeURKU2crb3FpWlBWQ3ZWTC9CKzN6UGFzanpLWmNSYmpQdmZ2bjRVUDhaZFQxVTlCY1kzMWp3Zy95T0lCVUZIUGdzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk0NjUxMjQ5CWZpbGU6Q2xpcGJyaWRnZS0wLjUuMy1kYXJ3aW4tYWFyY2g2NC5hcHAudGFyLmd6CXZlcnNpb246MC41LjIxLWJyaWRnZS4xClkxQTJpVW83VnRjRlpzaGlkVURnWHVjSTA0ZjQ3THBUNHhqQWVDNDdKYjhCRE1MNVE4V1ZHZVRQem1KSHA4NjVpY1VDUmxSNlR4alROZlZKamQ0b0NnPT0K"
     }
   }
 }
