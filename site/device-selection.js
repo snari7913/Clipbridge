@@ -1,3 +1,4 @@
+import { openDialog, closeDialog } from './ui-motion.js';
 const COMPUTER = '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="7" y="8" width="34" height="25" rx="4"/><path d="M17 41h14m-7-8v8"/></svg>';
 const PHONE = '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="13" y="4" width="22" height="40" rx="5"/><path d="M21 9h6m-4 29h2"/></svg>';
 export function deviceIcon(type) { return type==='mobile'?PHONE:COMPUTER; }
@@ -34,30 +35,33 @@ export function setupDeviceSelection({client,deviceId,deviceType,root=document,o
     active=peer?{...peer,signature}:null; onChange(active);
   }
   function renderDialog(force=false) {
-    if(!peers.length){dialog.close();return;}
+    if(!peers.length){closeDialog(dialog);return;}
     if(!force && dismissed===fingerprint())return;
     const stamp=fingerprint()+':'+busy;
     if(dialog.open && rendered===stamp && !force)return;
     rendered=stamp;
     dialog.querySelector('#deviceChoiceTitle').textContent=peers.length===1?'연결할 기기를 선택해 주세요.':deviceChoiceMessage(peers,deviceType);
-    options.replaceChildren();
+    const existing=new Map([...options.children].map(button=>[button.dataset.deviceId,button]));
+    let index=0;
     for(const peer of peers) {
-      const button=root.createElement('button');button.type='button';button.className='device-choice-item';button.disabled=busy;
-      button.innerHTML=(peer.type==='mobile'?PHONE:COMPUTER)+'<span><strong></strong><small></small></span>';
+      let button=existing.get(peer.deviceId);
+      if(!button){button=root.createElement('button');button.type='button';button.className='device-choice-item';button.dataset.deviceId=peer.deviceId;button.innerHTML=(peer.type==='mobile'?PHONE:COMPUTER)+'<span><strong></strong><small></small></span>';button.addEventListener('click',()=>{void select(peer.deviceId,true);});}
+      existing.delete(peer.deviceId);button.disabled=busy;button.setAttribute('aria-pressed',String(peer.deviceId===pair?.peer_device_id));
       button.querySelector('strong').textContent=peer.deviceName || (peer.type==='mobile'?'휴대폰':'컴퓨터');
       button.querySelector('small').textContent=[peer.model||peer.platform,peer.deviceId===pair?.peer_device_id?(active?'현재 연결 기기':'기존 연결 기기'):null].filter(Boolean).join(' · ');
-      button.addEventListener('click',()=>{void select(peer.deviceId,true);});options.append(button);
+      if(options.children[index]!==button)options.insertBefore(button,options.children[index]||null);index++;
     }
-    if(!dialog.open)dialog.showModal();
+    for(const button of existing.values())button.remove();
+    openDialog(dialog);
   }
   function evaluate() {
     if(!running || !loaded)return;
     const selected=peers.find(p=>p.deviceId===pair?.peer_device_id);
     if(selected && !selectionRequired(pair,peers)) {
-      publishActive(selected.canReceive===false?null:selected); dialog.close();dismissed='';return;
+      publishActive(selected.canReceive===false?null:selected); closeDialog(dialog);dismissed='';return;
     }
     publishActive(null);
-    if(!peers.length){dialog.close();return;}
+    if(!peers.length){closeDialog(dialog);return;}
     if(peers.length===1 && !pair && !busy && !autoBlocked) {void select(peers[0].deviceId,false);return;}
     renderDialog();
   }
@@ -84,15 +88,15 @@ export function setupDeviceSelection({client,deviceId,deviceType,root=document,o
     catch {if(current===generation){loaded=false;publishActive(null);message.textContent='연결 상태를 확인하지 못했어요. 다시 시도해 주세요.';}}
     finally {checking=false;onStatus();if(again&&running){again=false;void refresh();}}
   }
-  dialog.querySelector('.device-choice-later').addEventListener('click',()=>{dismissed=fingerprint();dialog.close();});
-  dialog.addEventListener('cancel',()=>{dismissed=fingerprint();});
+  dialog.querySelector('.device-choice-later').addEventListener('click',()=>{dismissed=fingerprint();closeDialog(dialog);});
+  dialog.addEventListener('cancel',event=>{event.preventDefault();dismissed=fingerprint();closeDialog(dialog);});
   return {
     current:()=>active,
     status(){if(!running)return 'idle';if(!loaded)return checking?'checking':'error';if(pair && peers.find(p=>p.deviceId===pair.peer_device_id)?.canReceive===false)return 'peer-paused';return active?'connected':peers.length?'selection':'waiting';},
     accepts:(payload)=>Boolean(running && loaded && active) && canReceiveFrom(pair,peers,payload?.deviceId,payload?.targetDeviceId,deviceId),
     setPeers(value){const next=uniqueDevices(value,deviceId);if(next.map(p=>p.deviceId).sort().join('|')!==peers.map(p=>p.deviceId).sort().join('|'))autoBlocked=false;peers=next;evaluate();},
     async start(){if(running)return;running=true;++generation;timer=setInterval(()=>{void refresh();},15000);await refresh();},
-    stop(){running=false;++generation;clearInterval(timer);pair=null;loaded=false;peers=[];busy=false;dismissed='';autoBlocked=false;rendered='';dialog.close();publishActive(null);},
+    stop(){running=false;++generation;clearInterval(timer);pair=null;loaded=false;peers=[];busy=false;dismissed='';autoBlocked=false;rendered='';closeDialog(dialog,undefined,{immediate:true});publishActive(null);},
     refresh,
     async changed(){autoBlocked=false;publishActive(null);await refresh();},
     open(){if(!running)return;message.textContent=peers.length?'':'연결할 수 있는 다른 기기가 없습니다.';renderDialog(true);},

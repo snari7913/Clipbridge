@@ -1,3 +1,4 @@
+import { openDialog, closeDialog } from './ui-motion.js';
 import { LEGAL_VERSION, LEGAL_DOCUMENTS } from './legal-content.js';
 
 const CHECK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="icon-check-tick" d="m5 12 4 4L19 6"/><path class="icon-check-mixed" d="M5 12h14"/></svg>';
@@ -53,21 +54,22 @@ export function setupLegalConsent({ client, root = document, storage = sessionSt
     if (!button) return;
     const name = button.dataset.legal;
     if (!LEGAL_DOCUMENTS[name]) return;
-    if (!dialog.open) { documentOnly = true; dialog.showModal(); }
+    if (!dialog.open) { documentOnly = true; openDialog(dialog); }
     showDocument(name);
   });
   $('legalBack').addEventListener('click', () => {
-    if (documentOnly) dialog.close();
+    if (documentOnly) closeDialog(dialog);
     else { agreementView(); $('legalContinue').focus(); }
   });
-  $('legalCancel').addEventListener('click', () => dialog.close());
+  $('legalCancel').addEventListener('click', () => closeDialog(dialog));
   $('legalContinue').addEventListener('click', () => {
     if (!$('legalTerms').checked || !$('legalPrivacy').checked) return;
     storage.setItem(PENDING, LEGAL_VERSION);
     finish?.(true);
     finish = null;
-    dialog.close();
+    closeDialog(dialog);
   });
+  dialog.addEventListener('cancel', event => { event.preventDefault(); closeDialog(dialog); });
   dialog.addEventListener('close', () => { finish?.(false); finish = null; });
   async function request() {
     if (storage.getItem(PENDING) === LEGAL_VERSION) return true;
@@ -77,7 +79,7 @@ export function setupLegalConsent({ client, root = document, storage = sessionSt
     $('legalTerms').checked = $('legalPrivacy').checked = false;
     updateChecks();
     prompting = new Promise(resolve => { finish = resolve; });
-    if (!dialog.open) dialog.showModal();
+    openDialog(dialog);
     try { return await prompting; } finally { prompting = null; }
   }
   async function rpc(name, args) {

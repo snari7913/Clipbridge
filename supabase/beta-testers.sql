@@ -50,6 +50,7 @@ returns jsonb language plpgsql security definer set search_path = '' as $$
 declare invitation public.beta_tester_invites; v_token text := lower(trim(p_token));
 begin
   if auth.uid() is null then raise exception 'unauthorized'; end if;
+  if coalesce(nullif(current_setting('request.headers',true),'')::jsonb->>'user-agent','') ~* '(Android|iPhone|iPad|iPod|Mobile)' then raise exception 'desktop_required'; end if;
   if v_token is null or v_token !~ '^[0-9a-f]{64}$' then raise exception 'invalid_invite'; end if;
   -- Serialize different invitations claimed by the same account.
   perform pg_advisory_xact_lock(hashtextextended(auth.uid()::text, 2));

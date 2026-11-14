@@ -118,3 +118,18 @@
   [headers.values]
     Content-Type = "text/plain; charset=utf-8"
     Cache-Control = "public, max-age=0, must-revalidate"
+
+[functions."tester-invite"]
+  included_files = ["invite/index.html"]
+
+[[redirects]]
+  from = "/invite/"
+  to = "/.netlify/functions/tester-invite"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/invite"
+  to = "/.netlify/functions/tester-invite"
+  status = 200
+  force = true

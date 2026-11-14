@@ -1296,6 +1296,228 @@
     return { expired: false, label: `${duration} \uB0A8\uC74C \xB7 ${until}\uAE4C\uC9C0` };
   }
 
+  // site/ui-motion.js
+  var EASE = "cubic-bezier(.22,1,.36,1)";
+  var animations = /* @__PURE__ */ new Map();
+  var closing = /* @__PURE__ */ new Map();
+  var initialized = /* @__PURE__ */ new WeakSet();
+  var reduced = (element) => Boolean(element?.ownerDocument?.defaultView?.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+  function animate(element, frames, duration = 280) {
+    animations.get(element)?.cancel();
+    if (!element?.animate || reduced(element)) return null;
+    const animation = element.animate(frames, { duration, easing: EASE });
+    animations.set(element, animation);
+    const clear = () => {
+      if (animations.get(element) === animation) animations.delete(element);
+    };
+    animation.finished.then(clear, clear);
+    return animation;
+  }
+  function cancelClose(element) {
+    const pending = closing.get(element);
+    if (!pending) return;
+    closing.delete(element);
+    pending.animation.cancel();
+    element.inert = pending.inert;
+  }
+  function reveal(element) {
+    if (!element) return;
+    cancelClose(element);
+    return animate(element, [{ opacity: 0, transform: "translateY(12px)" }, { opacity: 1, transform: "none" }]);
+  }
+  function closeLayer(element, finish, immediate = false, makeInert = false) {
+    if (closing.has(element) && !immediate) return;
+    cancelClose(element);
+    if (immediate || reduced(element) || !element?.animate) {
+      animations.get(element)?.cancel();
+      finish();
+      return;
+    }
+    const style = element.ownerDocument?.defaultView?.getComputedStyle(element);
+    const animation = animate(element, [{ opacity: style?.opacity || 1, transform: style?.transform || "none" }, { opacity: 0, transform: "translateY(8px)" }], 180);
+    if (!animation) {
+      finish();
+      return;
+    }
+    const pending = { animation, inert: element.inert, finish };
+    closing.set(element, pending);
+    if (makeInert) element.inert = true;
+    animation.finished.then(() => {
+      if (closing.get(element) !== pending) return;
+      closing.delete(element);
+      element.inert = pending.inert;
+      finish();
+    }, () => {
+    });
+  }
+  function openDialog(dialog) {
+    cancelClose(dialog);
+    if (dialog.open) return;
+    dialog.showModal();
+    reveal(dialog);
+  }
+  function closeDialog(dialog, value, { immediate = false } = {}) {
+    if (!dialog.open) return;
+    closeLayer(dialog, () => dialog.close(value), immediate, true);
+  }
+  function closeMenu(menu, { focus = false, immediate = false } = {}) {
+    if (!menu?.open) return;
+    if (focus) menu.querySelector?.("summary")?.focus();
+    const drawer = menu.querySelector?.(".account-dropdown");
+    if (!drawer) {
+      menu.open = false;
+      return;
+    }
+    closeLayer(drawer, () => {
+      menu.open = false;
+    }, immediate, true);
+  }
+  function setupMotion(root = document) {
+    if (initialized.has(root) || !root.defaultView?.MutationObserver) return;
+    initialized.add(root);
+    const view = root.defaultView;
+    const media = view.matchMedia("(prefers-reduced-motion: reduce)");
+    const panels = "#setupView,#syncView,#loginView,#receiverView,#legalAgreement,#legalDocument,#codeField,#emailCodeActions,#testerNotice,#testerInviteResult,#testerIssueNameStep,#friendCreatePane,#friendJoinPane,#friendCodeDisplay,#transferProgress,#receivedFile,#fileCard,#updateBanner,.account-dropdown";
+    const layout = ".device,.switch-row,.file-transfer,.received-file,.file-card,.copy-card,.pro-card,.friend-panel,.receiver-status,.mobile-meta,.tester-issue-sheet,.legal-sheet";
+    let visible = /* @__PURE__ */ new Set(), positions = /* @__PURE__ */ new Map(), scheduled = false;
+    const seen = (element) => Boolean(element.isConnected && element.getClientRects().length && !element.closest("[hidden],.hidden,dialog:not([open])"));
+    const update = () => {
+      scheduled = false;
+      const current = new Set([...root.querySelectorAll(panels)].filter(seen));
+      const entering = [...current].filter((element) => !visible.has(element));
+      for (const element of entering) {
+        let parent = element.parentElement, movingParent = false;
+        while (parent) {
+          if (animations.has(parent)) {
+            movingParent = true;
+            break;
+          }
+          parent = parent.parentElement;
+        }
+        if (!movingParent && !entering.some((parent2) => parent2 !== element && parent2.contains(element))) {
+          const animation = reveal(element);
+          animation?.finished.then(() => {
+            positions.clear();
+            schedule();
+          }, () => {
+          });
+        }
+      }
+      const next = /* @__PURE__ */ new Map();
+      for (const element of root.querySelectorAll(layout)) {
+        if (!seen(element)) continue;
+        const box = element.getBoundingClientRect();
+        next.set(element, animations.has(element) ? positions.get(element) || box : box);
+        const old = positions.get(element);
+        if (!old || media.matches || animations.has(element) || entering.some((parent) => parent.contains(element))) continue;
+        if (element.matches(".tester-issue-sheet,.legal-sheet")) {
+          if (Math.abs(old.height - box.height) > 2) animate(element, [{ height: `${old.height}px`, overflow: "clip" }, { height: `${box.height}px`, overflow: "clip" }], 260);
+          continue;
+        }
+        const dx = old.left - box.left, dy = old.top - box.top;
+        if (Math.abs(dx) + Math.abs(dy) > 1 && Math.abs(dy) < view.innerHeight) animate(element, [{ transform: `translate(${dx}px,${dy}px)` }, { transform: "none" }], 300);
+      }
+      visible = current;
+      positions = next;
+    };
+    const schedule = () => {
+      if (!scheduled) {
+        scheduled = true;
+        view.requestAnimationFrame(update);
+      }
+    };
+    const observer = new view.MutationObserver((records) => {
+      for (const record of records) {
+        if (record.attributeName === "open" && record.target.matches(".account-menu[open]")) {
+          const drawer = record.target.querySelector(".account-dropdown");
+          if (closing.has(drawer)) cancelClose(drawer);
+        }
+        if (record.type === "childList" && record.target.matches?.("#receivedText,#mobileFileName,#receivedFileName")) {
+          const card = record.target.closest(".copy-card,.file-card,.received-file");
+          if (card && seen(card)) reveal(card);
+        }
+      }
+      schedule();
+    });
+    observer.observe(root.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["class", "hidden", "open", "aria-selected"] });
+    root.addEventListener("click", (event) => {
+      const summary = event.target.closest?.("summary");
+      const details = summary?.parentElement;
+      if (!details?.matches(".friend-panel,.account-menu")) return;
+      if (details.matches(".account-menu")) {
+        const drawer = details.querySelector(".account-dropdown");
+        if (closing.has(drawer)) {
+          event.preventDefault();
+          cancelClose(drawer);
+          reveal(drawer);
+        } else if (details.open) {
+          event.preventDefault();
+          closeMenu(details);
+        }
+        return;
+      }
+      if (media.matches) return;
+      event.preventDefault();
+      const start = details.getBoundingClientRect().height;
+      const collapse = details.open && !closing.has(details);
+      cancelClose(details);
+      animations.get(details)?.cancel();
+      details.open = true;
+      const end = collapse ? summary.getBoundingClientRect().height : details.scrollHeight;
+      const animation = animate(details, [{ height: `${start}px` }, { height: `${end}px` }], 280);
+      if (!animation) {
+        details.open = !collapse;
+        return;
+      }
+      if (collapse) {
+        const pending = { animation, inert: details.inert, finish: () => {
+          details.open = false;
+        } };
+        closing.set(details, pending);
+        animation.finished.then(() => {
+          if (closing.get(details) === pending) {
+            closing.delete(details);
+            details.open = false;
+            schedule();
+          }
+        }, () => {
+        });
+      }
+      animation.finished.then(() => {
+        positions.clear();
+        schedule();
+      }, schedule);
+    }, true);
+    view.addEventListener("resize", () => {
+      positions.clear();
+      schedule();
+    });
+    media.addEventListener?.("change", () => {
+      if (media.matches) {
+        for (const [element, pending] of closing) {
+          closing.delete(element);
+          pending.animation.cancel();
+          element.inert = pending.inert;
+          pending.finish();
+        }
+        for (const animation of animations.values()) animation.cancel();
+      }
+      positions.clear();
+      schedule();
+    });
+    if (view.IntersectionObserver) {
+      const sections = new view.IntersectionObserver((entries) => {
+        for (const entry of entries) if (entry.isIntersecting) {
+          reveal(entry.target);
+          sections.unobserve(entry.target);
+        }
+      }, { threshold: 0.08 });
+      for (const section of root.querySelectorAll(".hero,.pro-hero,.invitation,.legal > header,.proof,.privacy,.pro-capabilities,.pro-compare,.pro-details,.pro-final,.final-cta")) sections.observe(section);
+    }
+    schedule();
+  }
+  if (typeof document !== "undefined") setupMotion(document);
+
   // site/device-selection.js
   var COMPUTER = '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="7" y="8" width="34" height="25" rx="4"/><path d="M17 41h14m-7-8v8"/></svg>';
   var PHONE = '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="13" y="4" width="22" height="40" rx="5"/><path d="M21 9h6m-4 29h2"/></svg>';
@@ -1336,7 +1558,7 @@
     }
     function renderDialog(force = false) {
       if (!peers.length) {
-        dialog.close();
+        closeDialog(dialog);
         return;
       }
       if (!force && dismissed === fingerprint()) return;
@@ -1344,34 +1566,43 @@
       if (dialog.open && rendered === stamp && !force) return;
       rendered = stamp;
       dialog.querySelector("#deviceChoiceTitle").textContent = peers.length === 1 ? "\uC5F0\uACB0\uD560 \uAE30\uAE30\uB97C \uC120\uD0DD\uD574 \uC8FC\uC138\uC694." : deviceChoiceMessage(peers, deviceType);
-      options.replaceChildren();
+      const existing = new Map([...options.children].map((button) => [button.dataset.deviceId, button]));
+      let index2 = 0;
       for (const peer of peers) {
-        const button = root.createElement("button");
-        button.type = "button";
-        button.className = "device-choice-item";
+        let button = existing.get(peer.deviceId);
+        if (!button) {
+          button = root.createElement("button");
+          button.type = "button";
+          button.className = "device-choice-item";
+          button.dataset.deviceId = peer.deviceId;
+          button.innerHTML = (peer.type === "mobile" ? PHONE : COMPUTER) + "<span><strong></strong><small></small></span>";
+          button.addEventListener("click", () => {
+            void select(peer.deviceId, true);
+          });
+        }
+        existing.delete(peer.deviceId);
         button.disabled = busy;
-        button.innerHTML = (peer.type === "mobile" ? PHONE : COMPUTER) + "<span><strong></strong><small></small></span>";
+        button.setAttribute("aria-pressed", String(peer.deviceId === pair?.peer_device_id));
         button.querySelector("strong").textContent = peer.deviceName || (peer.type === "mobile" ? "\uD734\uB300\uD3F0" : "\uCEF4\uD4E8\uD130");
         button.querySelector("small").textContent = [peer.model || peer.platform, peer.deviceId === pair?.peer_device_id ? active ? "\uD604\uC7AC \uC5F0\uACB0 \uAE30\uAE30" : "\uAE30\uC874 \uC5F0\uACB0 \uAE30\uAE30" : null].filter(Boolean).join(" \xB7 ");
-        button.addEventListener("click", () => {
-          void select(peer.deviceId, true);
-        });
-        options.append(button);
+        if (options.children[index2] !== button) options.insertBefore(button, options.children[index2] || null);
+        index2++;
       }
-      if (!dialog.open) dialog.showModal();
+      for (const button of existing.values()) button.remove();
+      openDialog(dialog);
     }
     function evaluate() {
       if (!running || !loaded) return;
       const selected = peers.find((p) => p.deviceId === pair?.peer_device_id);
       if (selected && !selectionRequired(pair, peers)) {
         publishActive(selected.canReceive === false ? null : selected);
-        dialog.close();
+        closeDialog(dialog);
         dismissed = "";
         return;
       }
       publishActive(null);
       if (!peers.length) {
-        dialog.close();
+        closeDialog(dialog);
         return;
       }
       if (peers.length === 1 && !pair && !busy && !autoBlocked) {
@@ -1447,10 +1678,12 @@
     }
     dialog.querySelector(".device-choice-later").addEventListener("click", () => {
       dismissed = fingerprint();
-      dialog.close();
+      closeDialog(dialog);
     });
-    dialog.addEventListener("cancel", () => {
+    dialog.addEventListener("cancel", (event) => {
+      event.preventDefault();
       dismissed = fingerprint();
+      closeDialog(dialog);
     });
     return {
       current: () => active,
@@ -1487,7 +1720,7 @@
         dismissed = "";
         autoBlocked = false;
         rendered = "";
-        dialog.close();
+        closeDialog(dialog, void 0, { immediate: true });
         publishActive(null);
       },
       refresh,
@@ -1513,7 +1746,7 @@
 
   // site/legal-content.js
   var LEGAL_VERSION = "2026-10-30";
-  var LEGAL_DOCUMENTS = { "terms": '\n      <p>\uC774 \uC57D\uAD00\uC740 Clipbridge \uC6B4\uC601\uC790(\uC774\uD558 \u201C\uC6B4\uC601\uC790\u201D)\uAC00 \uC81C\uACF5\uD558\uB294 Clipbridge \uB370\uC2A4\uD06C\uD1B1 \uC571\uACFC \uAD00\uB828 \uC6F9\uC0AC\uC774\uD2B8\uC758 \uC774\uC6A9 \uC870\uAC74\uC744 \uC815\uD569\uB2C8\uB2E4.</p>\n      <h2>1. \uC11C\uBE44\uC2A4\uC758 \uB0B4\uC6A9</h2><p>Clipbridge\uB294 Google \uB610\uB294 \uC774\uBA54\uC77C\uB85C \uB85C\uADF8\uC778\uD55C \uC9C0\uC6D0 \uAE30\uAE30 \uC0AC\uC774\uC5D0\uC11C \uD14D\uC2A4\uD2B8\uC640 \uD30C\uC77C\uC744 \uC804\uC1A1\uD569\uB2C8\uB2E4. \uAC19\uC740 \uACC4\uC815\uC758 \uAE30\uAE30\uB294 \uC790\uB3D9\uC73C\uB85C \uC5F0\uACB0\uB418\uBA70, \uB2E4\uB978 \uACC4\uC815\uC758 \uAE30\uAE30\uB294 10\uBD84 \uB3D9\uC548 \uC720\uD6A8\uD55C \uC77C\uD68C\uC6A9 \uCF54\uB4DC\uB85C \uC5F0\uACB0\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4. \uD30C\uC77C \uBCF4\uB0B4\uAE30\uB294 Pro \uAD8C\uD55C\uC774 \uD544\uC694\uD558\uBA70 \uB2E4\uC6B4\uB85C\uB4DC \uAC00\uB2A5 \uAE30\uAC04\uC740 \uCD5C\uB300 24\uC2DC\uAC04\uC785\uB2C8\uB2E4. \uBCA0\uD0C0 \uCD08\uB300 \uB9C1\uD06C\uB294 7\uC77C \uB3D9\uC548 \uC720\uD6A8\uD558\uACE0 \uD55C \uACC4\uC815\uB9CC \uC0AC\uC6A9\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4.</p>\n      <h2>2. \uACC4\uC815\uACFC \uC774\uC6A9\uC790\uC758 \uCC45\uC784</h2><p>\uC774\uC6A9\uC790\uB294 \uC790\uC2E0\uC758 \uB85C\uADF8\uC778 \uACC4\uC815, \uC774\uBA54\uC77C\uACFC \uAE30\uAE30\uC758 \uBCF4\uC548\uC744 \uC720\uC9C0\uD574\uC57C \uD569\uB2C8\uB2E4. \uACF5\uC6A9 \uB610\uB294 \uD0C0\uC778\uC758 \uAE30\uAE30\uC5D0\uC11C\uB294 \uC0AC\uC6A9 \uD6C4 \uBC18\uB4DC\uC2DC \uB85C\uADF8\uC544\uC6C3\uD574\uC57C \uD558\uBA70, \uD074\uB9BD\uBCF4\uB4DC\uC5D0 \uBE44\uBC00\uBC88\uD638\xB7\uC778\uC99D \uCF54\uB4DC\xB7\uAE08\uC735 \uC815\uBCF4 \uB4F1 \uBBFC\uAC10\uD55C \uB0B4\uC6A9\uC744 \uBCF5\uC0AC\uD560 \uB54C\uC5D0\uB294 \uD2B9\uBCC4\uD788 \uC8FC\uC758\uD574\uC57C \uD569\uB2C8\uB2E4.</p>\n      <h2>3. \uAE08\uC9C0 \uD589\uC704</h2><ul><li>\uD0C0\uC778\uC758 \uACC4\uC815\uC774\uB098 \uAE30\uAE30\uC5D0 \uBB34\uB2E8\uC73C\uB85C \uC811\uADFC\uD558\uB294 \uD589\uC704</li><li>\uC11C\uBE44\uC2A4\uB97C \uACF5\uACA9\uD558\uAC70\uB098 \uACFC\uB3C4\uD55C \uD2B8\uB798\uD53D\uC744 \uC720\uBC1C\uD558\uB294 \uD589\uC704</li><li>\uC545\uC131 \uCF54\uB4DC, \uBD88\uBC95 \uC815\uBCF4 \uB610\uB294 \uD0C0\uC778\uC758 \uAD8C\uB9AC\uB97C \uCE68\uD574\uD558\uB294 \uB0B4\uC6A9\uC744 \uC804\uC1A1\uD558\uB294 \uD589\uC704</li><li>\uC11C\uBE44\uC2A4\uC758 \uBCF4\uC548 \uC7A5\uCE58\uB97C \uC6B0\uD68C\uD558\uAC70\uB098 \uC5ED\uC124\uACC4\uD558\uB294 \uD589\uC704</li></ul>\n      <h2>4. \uBCA0\uD0C0 \uC11C\uBE44\uC2A4\uC640 \uBCC0\uACBD</h2><p>\uD604\uC7AC \uBC84\uC804\uC740 \uACF5\uAC1C \uBCA0\uD0C0\uB85C \uC81C\uACF5\uB429\uB2C8\uB2E4. \uAE30\uB2A5, \uC9C0\uC6D0 \uC6B4\uC601\uCCB4\uC81C \uB610\uB294 \uC81C\uACF5 \uBC29\uC2DD\uC740 \uAC1C\uC120 \uACFC\uC815\uC5D0\uC11C \uBCC0\uACBD\uB420 \uC218 \uC788\uC73C\uBA70, \uC548\uC815\uC131\uC774\uB098 \uC5F0\uC18D\uC131\uC774 \uD56D\uC0C1 \uBCF4\uC7A5\uB418\uC9C0\uB294 \uC54A\uC2B5\uB2C8\uB2E4.</p>\n      <h2>5. \uC11C\uBE44\uC2A4 \uC911\uB2E8</h2><p>\uC810\uAC80, \uC7A5\uC560, \uBCF4\uC548 \uC0AC\uACE0, \uC678\uBD80 \uC778\uD504\uB77C \uC7A5\uC560 \uB610\uB294 \uBD88\uAC00\uD56D\uB825\uC73C\uB85C \uC11C\uBE44\uC2A4\uAC00 \uC77C\uC2DC \uC911\uB2E8\uB420 \uC218 \uC788\uC2B5\uB2C8\uB2E4. \uAC00\uB2A5\uD55C \uACBD\uC6B0 \uD569\uB9AC\uC801\uC778 \uBC29\uC2DD\uC73C\uB85C \uC548\uB0B4\uD569\uB2C8\uB2E4.</p>\n      <h2>6. \uC9C0\uC2DD\uC7AC\uC0B0\uAD8C</h2><p>Clipbridge\uC758 \uC774\uB984, \uB85C\uACE0, \uC571\uACFC \uC6F9\uC0AC\uC774\uD2B8\uC5D0 \uAD00\uD55C \uAD8C\uB9AC\uB294 \uC6B4\uC601\uC790 \uB610\uB294 \uC815\uB2F9\uD55C \uAD8C\uB9AC\uC790\uC5D0\uAC8C \uC788\uC2B5\uB2C8\uB2E4. \uC774\uC6A9\uC790\uAC00 \uD074\uB9BD\uBCF4\uB4DC\uB85C \uC804\uC1A1\uD558\uB294 \uB0B4\uC6A9\uC758 \uAD8C\uB9AC\uB294 \uD574\uB2F9 \uC774\uC6A9\uC790 \uB610\uB294 \uC6D0 \uAD8C\uB9AC\uC790\uC5D0\uAC8C \uB0A8\uC2B5\uB2C8\uB2E4.</p>\n      <h2>7. \uBCF4\uC99D\uACFC \uCC45\uC784 \uC81C\uD55C</h2><p>\uAD00\uB828 \uBC95\uB839\uC774 \uD5C8\uC6A9\uD558\uB294 \uBC94\uC704\uC5D0\uC11C \uC11C\uBE44\uC2A4\uB294 \uD604\uC7AC \uC0C1\uD0DC\uB85C \uC81C\uACF5\uB429\uB2C8\uB2E4. \uC774\uC6A9\uC790\uB294 \uC911\uC694\uD55C \uD14D\uC2A4\uD2B8\uB97C \uBCC4\uB3C4\uB85C \uBCF4\uAD00\uD574\uC57C \uD558\uBA70, \uC6B4\uC601\uC790\uB294 \uC608\uCE21\uD558\uAE30 \uC5B4\uB824\uC6B4 \uB124\uD2B8\uC6CC\uD06C \uC7A5\uC560, \uC678\uBD80 \uC11C\uBE44\uC2A4 \uC7A5\uC560 \uB610\uB294 \uC774\uC6A9\uC790\uC758 \uAE30\uAE30 \uC124\uC815\uC73C\uB85C \uC778\uD55C \uAC04\uC811 \uC190\uD574\uC5D0 \uB300\uD574 \uCC45\uC784\uC744 \uC81C\uD55C\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4. \uB2E4\uB9CC \uC6B4\uC601\uC790\uC758 \uACE0\uC758 \uB610\uB294 \uC911\uB300\uD55C \uACFC\uC2E4\uB85C \uC778\uD55C \uCC45\uC784\uC740 \uC81C\uD55C\uB418\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4.</p>\n      <h2>8. \uD574\uC9C0</h2><p>\uC774\uC6A9\uC790\uB294 \uC571\uC5D0\uC11C \uB85C\uADF8\uC544\uC6C3\uD558\uACE0 \uC571\uC744 \uC0AD\uC81C\uD558\uC5EC \uC5B8\uC81C\uB4E0 \uC774\uC6A9\uC744 \uC911\uB2E8\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4. \uACC4\uC815 \uC815\uBCF4 \uC0AD\uC81C\uAC00 \uD544\uC694\uD55C \uACBD\uC6B0 \uAC1C\uC778\uC815\uBCF4\uCC98\uB9AC\uBC29\uCE68\uC758 \uBB38\uC758\uCC98\uB85C \uC694\uCCAD\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4.</p>\n      <h2>9. \uC900\uAC70\uBC95</h2><p>\uC774 \uC57D\uAD00\uC740 \uB300\uD55C\uBBFC\uAD6D \uBC95\uB839\uC744 \uB530\uB974\uBA70, \uBD84\uC7C1\uC740 \uAD00\uB828 \uBC95\uB839\uC774 \uC815\uD558\uB294 \uAD00\uD560 \uBC95\uC6D0\uC5D0\uC11C \uD574\uACB0\uD569\uB2C8\uB2E4.</p>\n      <h2>10. \uBB38\uC758</h2><p class="notice">\uC11C\uBE44\uC2A4 \uAD00\uB828 \uBB38\uC758: <a href="mailto:snari7913@gmail.com"><strong>snari7913@gmail.com</strong></a></p>\n    ', "privacy": '\n      <p>Clipbridge \uC6B4\uC601\uC790(\uC774\uD558 \u201C\uC6B4\uC601\uC790\u201D)\uB294 \uC774\uC6A9\uC790\uC758 \uAC1C\uC778\uC815\uBCF4\uB97C \uC911\uC694\uD558\uAC8C \uC0DD\uAC01\uD569\uB2C8\uB2E4. \uC774 \uBC29\uCE68\uC740 Clipbridge \uB370\uC2A4\uD06C\uD1B1 \uC571\uACFC \uC6F9\uC0AC\uC774\uD2B8\uC5D0\uC11C \uC5B4\uB5A4 \uC815\uBCF4\uB97C \uCC98\uB9AC\uD558\uACE0 \uC65C \uCC98\uB9AC\uD558\uB294\uC9C0 \uC124\uBA85\uD569\uB2C8\uB2E4.</p>\n      <h2>1. \uCC98\uB9AC\uD558\uB294 \uC815\uBCF4</h2>\n      <ul><li><strong>\uACC4\uC815 \uC815\uBCF4:</strong> \uC774\uBA54\uC77C \uB85C\uADF8\uC778 \uC2DC \uC774\uBA54\uC77C \uC8FC\uC18C\uC640 \uACC4\uC815 \uC2DD\uBCC4\uC790\uB97C \uCC98\uB9AC\uD558\uBA70, \uC778\uC99D \uBA54\uC77C \uBC1C\uC1A1\uACFC \uACC4\uC815 \uC778\uC99D\uC5D0 \uC0AC\uC6A9\uD569\uB2C8\uB2E4. Google \uB85C\uADF8\uC778\uC744 \uC120\uD0DD\uD558\uBA74 Google\uC5D0\uC11C \uC81C\uACF5\uD558\uB294 \uC774\uBA54\uC77C \uC8FC\uC18C, \uACC4\uC815 \uC2DD\uBCC4\uC790\uC640 \uAE30\uBCF8 \uD504\uB85C\uD544 \uC815\uBCF4\uB97C \uCC98\uB9AC\uD569\uB2C8\uB2E4.</li><li><strong>\uAE30\uAE30 \uBC0F \uC5F0\uACB0 \uC815\uBCF4:</strong> \uAE30\uAE30 \uC774\uB984, \uC6B4\uC601\uCCB4\uC81C \uC885\uB958, \uC811\uC18D \uC0C1\uD0DC\uC640 \uC5F0\uACB0 \uC2DC\uAC01\uC744 \uB3D9\uC77C \uACC4\uC815 \uAE30\uAE30 \uD45C\uC2DC \uBC0F \uC2E4\uC2DC\uAC04 \uC5F0\uACB0\uC5D0 \uC0AC\uC6A9\uD569\uB2C8\uB2E4.</li><li><strong>\uD074\uB9BD\uBCF4\uB4DC \uD14D\uC2A4\uD2B8:</strong> \uC774\uC6A9\uC790\uAC00 \uB3D9\uAE30\uD654\uB97C \uCF20 \uC0C1\uD0DC\uC5D0\uC11C \uBCF5\uC0AC\uD55C \uD14D\uC2A4\uD2B8\uB97C \uB3D9\uC77C \uACC4\uC815 \uB610\uB294 \uC784\uC2DC \uCF54\uB4DC\uB85C \uC5F0\uACB0\uD55C \uB2E4\uB978 \uACC4\uC815\uC758 \uAE30\uAE30\uC5D0 \uC2E4\uC2DC\uAC04 \uC804\uB2EC\uD569\uB2C8\uB2E4.</li><li><strong>\uD30C\uC77C \uC804\uC1A1:</strong> \uC804\uC1A1\uD55C \uD30C\uC77C\uACFC \uD30C\uC77C\uBA85\xB7\uD06C\uAE30\xB7\uBCF4\uB0B8 \uACC4\uC815\xB7\uBC1B\uB294 \uAE30\uAE30 \uB4F1\uC758 \uC804\uC1A1 \uC815\uBCF4\uB97C \uCC98\uB9AC\uD569\uB2C8\uB2E4. \uD30C\uC77C\uC740 \uCD5C\uB300 24\uC2DC\uAC04 \uB2E4\uC6B4\uB85C\uB4DC\uD560 \uC218 \uC788\uC73C\uBA70 \uB9CC\uB8CC \uD6C4 \uC800\uC7A5\uC18C \uC815\uB9AC \uB300\uC0C1\uC774 \uB429\uB2C8\uB2E4.</li><li><strong>\uAC00\uC785 \uB3D9\uC758 \uBC0F \uBCA0\uD0C0 \uCD08\uB300:</strong> \uB3D9\uC758\uD55C \uC57D\uAD00\xB7\uBC29\uCE68 \uBC84\uC804\uACFC \uB3D9\uC758 \uC2DC\uAC01, \uCD08\uB300 \uBC1C\uAE09\xB7\uC0AC\uC6A9 \uC815\uBCF4\uC640 Pro \uAD8C\uD55C\uC744 \uACC4\uC815\uC5D0 \uC5F0\uACB0\uD574 \uBCF4\uAD00\uD569\uB2C8\uB2E4. \uCD08\uB300 \uD1A0\uD070\uC740 \uC11C\uBC84\uC5D0 \uD574\uC2DC\uB85C \uC800\uC7A5\uB429\uB2C8\uB2E4.</li><li><strong>\uAE30\uC220 \uB85C\uADF8:</strong> \uC548\uC815\uC131\uACFC \uBCF4\uC548\uC744 \uC704\uD574 \uC778\uC99D\xB7\uC5F0\uACB0 \uACFC\uC815\uC5D0\uC11C IP \uC8FC\uC18C, \uC624\uB958 \uBC0F \uC694\uCCAD \uC2DC\uAC01 \uB4F1\uC758 \uC815\uBCF4\uAC00 \uC778\uD504\uB77C \uC81C\uACF5\uC790\uC5D0 \uC758\uD574 \uC81C\uD55C\uC801\uC73C\uB85C \uAE30\uB85D\uB420 \uC218 \uC788\uC2B5\uB2C8\uB2E4.</li></ul>\n      <h2>2. \uC774\uC6A9 \uBAA9\uC801</h2><p>\uACC4\uC815 \uC778\uC99D, \uB3D9\uC77C \uACC4\uC815 \uBC0F \uC784\uC2DC \uCF54\uB4DC\uB85C \uC5F0\uACB0\uD55C \uAE30\uAE30 \uAC04 \uD14D\uC2A4\uD2B8\xB7\uD30C\uC77C \uC804\uC1A1, \uAC00\uC785 \uB3D9\uC758 \uAD00\uB9AC, \uBCA0\uD0C0 \uCD08\uB300\uC640 Pro \uAD8C\uD55C \uAD00\uB9AC, \uBD80\uC815 \uC774\uC6A9 \uBC29\uC9C0, \uC7A5\uC560 \uBD84\uC11D\uACFC \uC11C\uBE44\uC2A4 \uBCF4\uC548 \uC720\uC9C0\uC5D0\uB9CC \uC0AC\uC6A9\uD569\uB2C8\uB2E4.</p>\n      <h2>3. \uD074\uB9BD\uBCF4\uB4DC \uB0B4\uC6A9\uC758 \uBCF4\uAD00</h2><p>Clipbridge\uB294 \uD074\uB9BD\uBCF4\uB4DC \uD14D\uC2A4\uD2B8\uB97C \uC11C\uBE44\uC2A4 \uB370\uC774\uD130\uBCA0\uC774\uC2A4\uC5D0 \uAE30\uB85D\uC73C\uB85C \uC800\uC7A5\uD558\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4. \uD14D\uC2A4\uD2B8\uB294 \uC2E4\uC2DC\uAC04 \uD1B5\uC2E0 \uCC44\uB110\uC744 \uD1B5\uD574 \uC5F0\uACB0\uB41C \uAE30\uAE30\uC5D0 \uC804\uB2EC\uB429\uB2C8\uB2E4. \uB2E4\uB9CC \uB124\uD2B8\uC6CC\uD06C \uC81C\uACF5\uC790\uC758 \uB2E8\uAE30 \uAE30\uC220 \uB85C\uADF8\uB098 \uC774\uC6A9\uC790 \uAE30\uAE30\uC758 \uC6B4\uC601\uCCB4\uC81C \uD074\uB9BD\uBCF4\uB4DC \uAE30\uB85D\uC740 \uAC01 \uC81C\uACF5\uC790\uC758 \uC815\uCC45\uACFC \uAE30\uAE30 \uC124\uC815\uC5D0 \uB530\uB985\uB2C8\uB2E4.</p>\n      <h2>4. \uC678\uBD80 \uC11C\uBE44\uC2A4</h2><ul><li><strong>Google:</strong> Google OAuth \uB85C\uADF8\uC778 \uBC0F \uACC4\uC815 \uC778\uC99D</li><li><strong>Supabase:</strong> \uC778\uC99D \uC138\uC158\uACFC \uC2E4\uC2DC\uAC04 \uAE30\uAE30 \uAC04 \uBA54\uC2DC\uC9C0 \uC804\uB2EC \uC778\uD504\uB77C</li><li><strong>Netlify:</strong> \uC6F9\uC0AC\uC774\uD2B8 \uD638\uC2A4\uD305, \uD30C\uC77C \uC804\uC1A1 API \uBC0F \uAE30\uBCF8 \uC811\uC18D \uB85C\uADF8</li><li><strong>Cloudflare R2:</strong> \uC5C5\uB85C\uB4DC\uD55C \uD30C\uC77C\uC758 \uC784\uC2DC \uC800\uC7A5</li></ul><p>\uAC01 \uC81C\uACF5\uC790\uB294 \uD574\uB2F9 \uC11C\uBE44\uC2A4\uB97C \uC81C\uACF5\uD558\uB294 \uBC94\uC704\uC5D0\uC11C \uC815\uBCF4\uB97C \uCC98\uB9AC\uD560 \uC218 \uC788\uC73C\uBA70 \uAC01\uC790\uC758 \uAC1C\uC778\uC815\uBCF4\uCC98\uB9AC\uBC29\uCE68\uC774 \uC801\uC6A9\uB429\uB2C8\uB2E4.</p>\n      <h2>5. \uBCF4\uAD00 \uAE30\uAC04\uACFC \uC0AD\uC81C</h2><p>\uACC4\uC815 \uBC0F \uC778\uC99D \uC815\uBCF4\uB294 \uC11C\uBE44\uC2A4 \uC774\uC6A9 \uAE30\uAC04 \uB3D9\uC548 \uBCF4\uAD00\uD558\uBA70, \uBC95\uB839\uC0C1 \uC758\uBB34\uAC00 \uC5C6\uB294 \uD55C \uACC4\uC815 \uC0AD\uC81C \uC694\uCCAD \uB610\uB294 \uC11C\uBE44\uC2A4 \uC885\uB8CC \uD6C4 \uC9C0\uCCB4 \uC5C6\uC774 \uC0AD\uC81C\uD569\uB2C8\uB2E4. \uD074\uB9BD\uBCF4\uB4DC \uD14D\uC2A4\uD2B8\uB294 \uB370\uC774\uD130\uBCA0\uC774\uC2A4\uC5D0 \uC800\uC7A5\uD558\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4.</p>\n      <h2>6. \uC774\uC6A9\uC790\uC758 \uAD8C\uB9AC</h2><p>\uC774\uC6A9\uC790\uB294 \uC790\uC2E0\uC758 \uAC1C\uC778\uC815\uBCF4\uC5D0 \uB300\uD55C \uC5F4\uB78C, \uC815\uC815, \uC0AD\uC81C, \uCC98\uB9AC \uC815\uC9C0 \uBC0F \uB3D9\uC758 \uCCA0\uD68C\uB97C \uC694\uCCAD\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4. Google \uACC4\uC815\uC758 \uC5F0\uACB0 \uAD8C\uD55C\uC740 Google \uACC4\uC815 \uBCF4\uC548 \uC124\uC815\uC5D0\uC11C\uB3C4 \uCCA0\uD68C\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4.</p>\n      <h2>7. \uC548\uC804\uC131 \uD655\uBCF4 \uC870\uCE58</h2><p>\uACC4\uC815\xB7\uC5F0\uACB0\uBCC4 \uC2E4\uC2DC\uAC04 \uCC44\uB110 \uC811\uADFC \uC81C\uD55C, \uD30C\uC77C \uC811\uADFC \uAD8C\uD55C \uAC80\uC99D\uACFC \uB9CC\uB8CC\uB418\uB294 \uB2E4\uC6B4\uB85C\uB4DC \uC8FC\uC18C, \uC804\uC1A1 \uAD6C\uAC04 \uC554\uD638\uD654(HTTPS/WSS), \uCD5C\uC18C \uAD8C\uD55C \uC815\uCC45\uACFC \uC778\uC99D \uC138\uC158 \uAD00\uB9AC\uB97C \uC801\uC6A9\uD569\uB2C8\uB2E4. \uC774\uC6A9\uC790\uB294 \uACF5\uC6A9 \uCEF4\uD4E8\uD130\uC5D0\uC11C \uB85C\uADF8\uC544\uC6C3\uD558\uACE0 \uBBFC\uAC10\uD55C \uB0B4\uC6A9\uC744 \uBCF5\uC0AC\uD560 \uB54C \uC8FC\uC758\uD574\uC57C \uD569\uB2C8\uB2E4.</p>\n      <h2>8. \uC544\uB3D9\uC758 \uAC1C\uC778\uC815\uBCF4</h2><p>Clipbridge\uB294 \uB9CC 14\uC138 \uBBF8\uB9CC \uC544\uB3D9\uC744 \uB300\uC0C1\uC73C\uB85C \uC81C\uACF5\uB418\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4.</p>\n      <h2>9. \uBB38\uC758</h2><p class="notice">\uAC1C\uC778\uC815\uBCF4 \uAD00\uB828 \uBB38\uC758: <a href="mailto:snari7913@gmail.com"><strong>snari7913@gmail.com</strong></a></p>\n      <h2>10. \uBC29\uCE68 \uBCC0\uACBD</h2><p>\uC911\uC694\uD55C \uBCC0\uACBD\uC774 \uC788\uC744 \uACBD\uC6B0 \uC2DC\uD589 \uC804\uC5D0 \uC6F9\uC0AC\uC774\uD2B8 \uB610\uB294 \uC571\uC744 \uD1B5\uD574 \uC54C\uB9BD\uB2C8\uB2E4.</p>\n    ' };
+  var LEGAL_DOCUMENTS = { "terms": '\n      <p>\uC774 \uC57D\uAD00\uC740 Clipbridge \uC6B4\uC601\uC790(\uC774\uD558 \u201C\uC6B4\uC601\uC790\u201D)\uAC00 \uC81C\uACF5\uD558\uB294 Clipbridge \uB370\uC2A4\uD06C\uD1B1 \uC571\uACFC \uAD00\uB828 \uC6F9\uC0AC\uC774\uD2B8\uC758 \uC774\uC6A9 \uC870\uAC74\uC744 \uC815\uD569\uB2C8\uB2E4.</p>\n      <h2>1. \uC11C\uBE44\uC2A4\uC758 \uB0B4\uC6A9</h2><p>Clipbridge\uB294 Google \uB610\uB294 \uC774\uBA54\uC77C\uB85C \uB85C\uADF8\uC778\uD55C \uC9C0\uC6D0 \uAE30\uAE30 \uC0AC\uC774\uC5D0\uC11C \uD14D\uC2A4\uD2B8\uC640 \uD30C\uC77C\uC744 \uC804\uC1A1\uD569\uB2C8\uB2E4. \uAC19\uC740 \uACC4\uC815\uC758 \uAE30\uAE30\uB294 \uC790\uB3D9\uC73C\uB85C \uC5F0\uACB0\uB418\uBA70, \uB2E4\uB978 \uACC4\uC815\uC758 \uAE30\uAE30\uB294 10\uBD84 \uB3D9\uC548 \uC720\uD6A8\uD55C \uC77C\uD68C\uC6A9 \uCF54\uB4DC\uB85C \uC5F0\uACB0\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4. \uD30C\uC77C \uBCF4\uB0B4\uAE30\uB294 Pro \uAD8C\uD55C\uC774 \uD544\uC694\uD558\uBA70 \uB2E4\uC6B4\uB85C\uB4DC \uAC00\uB2A5 \uAE30\uAC04\uC740 \uCD5C\uB300 24\uC2DC\uAC04\uC785\uB2C8\uB2E4. \uBCA0\uD0C0 \uCD08\uB300 \uB9C1\uD06C\uB294 7\uC77C \uB3D9\uC548 \uC720\uD6A8\uD558\uACE0 \uD55C \uACC4\uC815\uB9CC \uC0AC\uC6A9\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4.</p>\n      <h2>2. \uACC4\uC815\uACFC \uC774\uC6A9\uC790\uC758 \uCC45\uC784</h2><p>\uC774\uC6A9\uC790\uB294 \uC790\uC2E0\uC758 \uB85C\uADF8\uC778 \uACC4\uC815, \uC774\uBA54\uC77C\uACFC \uAE30\uAE30\uC758 \uBCF4\uC548\uC744 \uC720\uC9C0\uD574\uC57C \uD569\uB2C8\uB2E4. \uACF5\uC6A9 \uB610\uB294 \uD0C0\uC778\uC758 \uAE30\uAE30\uC5D0\uC11C\uB294 \uC0AC\uC6A9 \uD6C4 \uBC18\uB4DC\uC2DC \uB85C\uADF8\uC544\uC6C3\uD574\uC57C \uD558\uBA70, \uD074\uB9BD\uBCF4\uB4DC\uC5D0 \uBE44\uBC00\uBC88\uD638\xB7\uC778\uC99D \uCF54\uB4DC\xB7\uAE08\uC735 \uC815\uBCF4 \uB4F1 \uBBFC\uAC10\uD55C \uB0B4\uC6A9\uC744 \uBCF5\uC0AC\uD560 \uB54C\uC5D0\uB294 \uD2B9\uBCC4\uD788 \uC8FC\uC758\uD574\uC57C \uD569\uB2C8\uB2E4.</p>\n      <h2>3. \uAE08\uC9C0 \uD589\uC704</h2><ul><li>\uD0C0\uC778\uC758 \uACC4\uC815\uC774\uB098 \uAE30\uAE30\uC5D0 \uBB34\uB2E8\uC73C\uB85C \uC811\uADFC\uD558\uB294 \uD589\uC704</li><li>\uC11C\uBE44\uC2A4\uB97C \uACF5\uACA9\uD558\uAC70\uB098 \uACFC\uB3C4\uD55C \uD2B8\uB798\uD53D\uC744 \uC720\uBC1C\uD558\uB294 \uD589\uC704</li><li>\uC545\uC131 \uCF54\uB4DC, \uBD88\uBC95 \uC815\uBCF4 \uB610\uB294 \uD0C0\uC778\uC758 \uAD8C\uB9AC\uB97C \uCE68\uD574\uD558\uB294 \uB0B4\uC6A9\uC744 \uC804\uC1A1\uD558\uB294 \uD589\uC704</li><li>\uC11C\uBE44\uC2A4\uC758 \uBCF4\uC548 \uC7A5\uCE58\uB97C \uC6B0\uD68C\uD558\uAC70\uB098 \uC5ED\uC124\uACC4\uD558\uB294 \uD589\uC704</li></ul>\n      <h2>4. \uBCA0\uD0C0 \uC11C\uBE44\uC2A4\uC640 \uBCC0\uACBD</h2><p>\uD604\uC7AC \uBC84\uC804\uC740 \uACF5\uAC1C \uBCA0\uD0C0\uB85C \uC81C\uACF5\uB429\uB2C8\uB2E4. \uAE30\uB2A5, \uC9C0\uC6D0 \uC6B4\uC601\uCCB4\uC81C \uB610\uB294 \uC81C\uACF5 \uBC29\uC2DD\uC740 \uAC1C\uC120 \uACFC\uC815\uC5D0\uC11C \uBCC0\uACBD\uB420 \uC218 \uC788\uC73C\uBA70, \uC548\uC815\uC131\uC774\uB098 \uC5F0\uC18D\uC131\uC774 \uD56D\uC0C1 \uBCF4\uC7A5\uB418\uC9C0\uB294 \uC54A\uC2B5\uB2C8\uB2E4.</p>\n      <h2>5. \uC11C\uBE44\uC2A4 \uC911\uB2E8</h2><p>\uC810\uAC80, \uC7A5\uC560, \uBCF4\uC548 \uC0AC\uACE0, \uC678\uBD80 \uC778\uD504\uB77C \uC7A5\uC560 \uB610\uB294 \uBD88\uAC00\uD56D\uB825\uC73C\uB85C \uC11C\uBE44\uC2A4\uAC00 \uC77C\uC2DC \uC911\uB2E8\uB420 \uC218 \uC788\uC2B5\uB2C8\uB2E4. \uAC00\uB2A5\uD55C \uACBD\uC6B0 \uD569\uB9AC\uC801\uC778 \uBC29\uC2DD\uC73C\uB85C \uC548\uB0B4\uD569\uB2C8\uB2E4.</p>\n      <h2>6. \uC9C0\uC2DD\uC7AC\uC0B0\uAD8C</h2><p>Clipbridge\uC758 \uC774\uB984, \uB85C\uACE0, \uC571\uACFC \uC6F9\uC0AC\uC774\uD2B8\uC5D0 \uAD00\uD55C \uAD8C\uB9AC\uB294 \uC6B4\uC601\uC790 \uB610\uB294 \uC815\uB2F9\uD55C \uAD8C\uB9AC\uC790\uC5D0\uAC8C \uC788\uC2B5\uB2C8\uB2E4. \uC774\uC6A9\uC790\uAC00 \uD074\uB9BD\uBCF4\uB4DC\uB85C \uC804\uC1A1\uD558\uB294 \uB0B4\uC6A9\uC758 \uAD8C\uB9AC\uB294 \uD574\uB2F9 \uC774\uC6A9\uC790 \uB610\uB294 \uC6D0 \uAD8C\uB9AC\uC790\uC5D0\uAC8C \uB0A8\uC2B5\uB2C8\uB2E4.</p>\n      <h2>7. \uBCF4\uC99D\uACFC \uCC45\uC784 \uC81C\uD55C</h2><p>\uAD00\uB828 \uBC95\uB839\uC774 \uD5C8\uC6A9\uD558\uB294 \uBC94\uC704\uC5D0\uC11C \uC11C\uBE44\uC2A4\uB294 \uD604\uC7AC \uC0C1\uD0DC\uB85C \uC81C\uACF5\uB429\uB2C8\uB2E4. \uC774\uC6A9\uC790\uB294 \uC911\uC694\uD55C \uD14D\uC2A4\uD2B8\uB97C \uBCC4\uB3C4\uB85C \uBCF4\uAD00\uD574\uC57C \uD558\uBA70, \uC6B4\uC601\uC790\uB294 \uC608\uCE21\uD558\uAE30 \uC5B4\uB824\uC6B4 \uB124\uD2B8\uC6CC\uD06C \uC7A5\uC560, \uC678\uBD80 \uC11C\uBE44\uC2A4 \uC7A5\uC560 \uB610\uB294 \uC774\uC6A9\uC790\uC758 \uAE30\uAE30 \uC124\uC815\uC73C\uB85C \uC778\uD55C \uAC04\uC811 \uC190\uD574\uC5D0 \uB300\uD574 \uCC45\uC784\uC744 \uC81C\uD55C\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4. \uB2E4\uB9CC \uC6B4\uC601\uC790\uC758 \uACE0\uC758 \uB610\uB294 \uC911\uB300\uD55C \uACFC\uC2E4\uB85C \uC778\uD55C \uCC45\uC784\uC740 \uC81C\uD55C\uB418\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4.</p>\n      <h2>8. \uD574\uC9C0</h2><p>\uC774\uC6A9\uC790\uB294 \uC571\uC5D0\uC11C \uB85C\uADF8\uC544\uC6C3\uD558\uACE0 \uC571\uC744 \uC0AD\uC81C\uD558\uC5EC \uC5B8\uC81C\uB4E0 \uC774\uC6A9\uC744 \uC911\uB2E8\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4. \uACC4\uC815 \uC815\uBCF4 \uC0AD\uC81C\uAC00 \uD544\uC694\uD55C \uACBD\uC6B0 \uAC1C\uC778\uC815\uBCF4\uCC98\uB9AC\uBC29\uCE68\uC758 \uBB38\uC758\uCC98\uB85C \uC694\uCCAD\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4.</p>\n      <h2>9. \uC900\uAC70\uBC95</h2><p>\uC774 \uC57D\uAD00\uC740 \uB300\uD55C\uBBFC\uAD6D \uBC95\uB839\uC744 \uB530\uB974\uBA70, \uBD84\uC7C1\uC740 \uAD00\uB828 \uBC95\uB839\uC774 \uC815\uD558\uB294 \uAD00\uD560 \uBC95\uC6D0\uC5D0\uC11C \uD574\uACB0\uD569\uB2C8\uB2E4.</p>\n      <h2>10. \uBB38\uC758</h2><p class="notice">\uC11C\uBE44\uC2A4 \uAD00\uB828 \uBB38\uC758: <a href="mailto:snari7913@gmail.com"><strong>snari7913@gmail.com</strong></a></p>\n    ', "privacy": '\n      <p>Clipbridge \uC6B4\uC601\uC790(\uC774\uD558 \u201C\uC6B4\uC601\uC790\u201D)\uB294 \uC774\uC6A9\uC790\uC758 \uAC1C\uC778\uC815\uBCF4\uB97C \uC911\uC694\uD558\uAC8C \uC0DD\uAC01\uD569\uB2C8\uB2E4. \uC774 \uBC29\uCE68\uC740 Clipbridge \uB370\uC2A4\uD06C\uD1B1 \uC571\uACFC \uC6F9\uC0AC\uC774\uD2B8\uC5D0\uC11C \uC5B4\uB5A4 \uC815\uBCF4\uB97C \uCC98\uB9AC\uD558\uACE0 \uC65C \uCC98\uB9AC\uD558\uB294\uC9C0 \uC124\uBA85\uD569\uB2C8\uB2E4.</p>\n      <h2>1. \uCC98\uB9AC\uD558\uB294 \uC815\uBCF4</h2>\n      <ul><li><strong>\uACC4\uC815 \uC815\uBCF4:</strong> \uC774\uBA54\uC77C \uB85C\uADF8\uC778 \uC2DC \uC774\uBA54\uC77C \uC8FC\uC18C\uC640 \uACC4\uC815 \uC2DD\uBCC4\uC790\uB97C \uCC98\uB9AC\uD558\uBA70, \uC778\uC99D \uBA54\uC77C \uBC1C\uC1A1\uACFC \uACC4\uC815 \uC778\uC99D\uC5D0 \uC0AC\uC6A9\uD569\uB2C8\uB2E4. Google \uB85C\uADF8\uC778\uC744 \uC120\uD0DD\uD558\uBA74 Google\uC5D0\uC11C \uC81C\uACF5\uD558\uB294 \uC774\uBA54\uC77C \uC8FC\uC18C, \uACC4\uC815 \uC2DD\uBCC4\uC790\uC640 \uAE30\uBCF8 \uD504\uB85C\uD544 \uC815\uBCF4\uB97C \uCC98\uB9AC\uD569\uB2C8\uB2E4.</li><li><strong>\uAE30\uAE30 \uBC0F \uC5F0\uACB0 \uC815\uBCF4:</strong> \uAE30\uAE30 \uC774\uB984, \uC6B4\uC601\uCCB4\uC81C \uC885\uB958, \uC811\uC18D \uC0C1\uD0DC\uC640 \uC5F0\uACB0 \uC2DC\uAC01\uC744 \uB3D9\uC77C \uACC4\uC815 \uAE30\uAE30 \uD45C\uC2DC \uBC0F \uC2E4\uC2DC\uAC04 \uC5F0\uACB0\uC5D0 \uC0AC\uC6A9\uD569\uB2C8\uB2E4.</li><li><strong>\uD074\uB9BD\uBCF4\uB4DC \uD14D\uC2A4\uD2B8:</strong> \uC774\uC6A9\uC790\uAC00 \uB3D9\uAE30\uD654\uB97C \uCF20 \uC0C1\uD0DC\uC5D0\uC11C \uBCF5\uC0AC\uD55C \uD14D\uC2A4\uD2B8\uB97C \uB3D9\uC77C \uACC4\uC815 \uB610\uB294 \uC784\uC2DC \uCF54\uB4DC\uB85C \uC5F0\uACB0\uD55C \uB2E4\uB978 \uACC4\uC815\uC758 \uAE30\uAE30\uC5D0 \uC2E4\uC2DC\uAC04 \uC804\uB2EC\uD569\uB2C8\uB2E4.</li><li><strong>\uD30C\uC77C \uC804\uC1A1:</strong> \uC804\uC1A1\uD55C \uD30C\uC77C\uACFC \uD30C\uC77C\uBA85\xB7\uD06C\uAE30\xB7\uBCF4\uB0B8 \uACC4\uC815\xB7\uBC1B\uB294 \uAE30\uAE30 \uB4F1\uC758 \uC804\uC1A1 \uC815\uBCF4\uB97C \uCC98\uB9AC\uD569\uB2C8\uB2E4. \uD30C\uC77C\uC740 \uCD5C\uB300 24\uC2DC\uAC04 \uB2E4\uC6B4\uB85C\uB4DC\uD560 \uC218 \uC788\uC73C\uBA70 \uB9CC\uB8CC \uD6C4 \uC800\uC7A5\uC18C \uC815\uB9AC \uB300\uC0C1\uC774 \uB429\uB2C8\uB2E4.</li><li><strong>\uAC00\uC785 \uB3D9\uC758 \uBC0F \uBCA0\uD0C0 \uCD08\uB300:</strong> \uB3D9\uC758\uD55C \uC57D\uAD00\xB7\uBC29\uCE68 \uBC84\uC804\uACFC \uB3D9\uC758 \uC2DC\uAC01, \uCD08\uB300\uBC1B\uB294 \uBD84\uC758 \uBCC4\uBA85 \uB610\uB294 \uC774\uB984, \uCD08\uB300 \uBC1C\uAE09\xB7\uC0AC\uC6A9 \uC815\uBCF4\uC640 Pro \uAD8C\uD55C\uC744 \uACC4\uC815\uC5D0 \uC5F0\uACB0\uD574 \uBCF4\uAD00\uD569\uB2C8\uB2E4. \uCD08\uB300 \uD1A0\uD070\uC740 \uC11C\uBC84\uC5D0 \uD574\uC2DC\uB85C \uC800\uC7A5\uB429\uB2C8\uB2E4.</li><li><strong>\uAE30\uC220 \uB85C\uADF8:</strong> \uC548\uC815\uC131\uACFC \uBCF4\uC548\uC744 \uC704\uD574 \uC778\uC99D\xB7\uC5F0\uACB0 \uACFC\uC815\uC5D0\uC11C IP \uC8FC\uC18C, \uC624\uB958 \uBC0F \uC694\uCCAD \uC2DC\uAC01 \uB4F1\uC758 \uC815\uBCF4\uAC00 \uC778\uD504\uB77C \uC81C\uACF5\uC790\uC5D0 \uC758\uD574 \uC81C\uD55C\uC801\uC73C\uB85C \uAE30\uB85D\uB420 \uC218 \uC788\uC2B5\uB2C8\uB2E4.</li></ul>\n      <h2>2. \uC774\uC6A9 \uBAA9\uC801</h2><p>\uACC4\uC815 \uC778\uC99D, \uB3D9\uC77C \uACC4\uC815 \uBC0F \uC784\uC2DC \uCF54\uB4DC\uB85C \uC5F0\uACB0\uD55C \uAE30\uAE30 \uAC04 \uD14D\uC2A4\uD2B8\xB7\uD30C\uC77C \uC804\uC1A1, \uAC00\uC785 \uB3D9\uC758 \uAD00\uB9AC, \uBCA0\uD0C0 \uCD08\uB300\uC640 Pro \uAD8C\uD55C \uAD00\uB9AC, \uBD80\uC815 \uC774\uC6A9 \uBC29\uC9C0, \uC7A5\uC560 \uBD84\uC11D\uACFC \uC11C\uBE44\uC2A4 \uBCF4\uC548 \uC720\uC9C0\uC5D0\uB9CC \uC0AC\uC6A9\uD569\uB2C8\uB2E4.</p>\n      <h2>3. \uD074\uB9BD\uBCF4\uB4DC \uB0B4\uC6A9\uC758 \uBCF4\uAD00</h2><p>Clipbridge\uB294 \uD074\uB9BD\uBCF4\uB4DC \uD14D\uC2A4\uD2B8\uB97C \uC11C\uBE44\uC2A4 \uB370\uC774\uD130\uBCA0\uC774\uC2A4\uC5D0 \uAE30\uB85D\uC73C\uB85C \uC800\uC7A5\uD558\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4. \uD14D\uC2A4\uD2B8\uB294 \uC2E4\uC2DC\uAC04 \uD1B5\uC2E0 \uCC44\uB110\uC744 \uD1B5\uD574 \uC5F0\uACB0\uB41C \uAE30\uAE30\uC5D0 \uC804\uB2EC\uB429\uB2C8\uB2E4. \uB2E4\uB9CC \uB124\uD2B8\uC6CC\uD06C \uC81C\uACF5\uC790\uC758 \uB2E8\uAE30 \uAE30\uC220 \uB85C\uADF8\uB098 \uC774\uC6A9\uC790 \uAE30\uAE30\uC758 \uC6B4\uC601\uCCB4\uC81C \uD074\uB9BD\uBCF4\uB4DC \uAE30\uB85D\uC740 \uAC01 \uC81C\uACF5\uC790\uC758 \uC815\uCC45\uACFC \uAE30\uAE30 \uC124\uC815\uC5D0 \uB530\uB985\uB2C8\uB2E4.</p>\n      <h2>4. \uC678\uBD80 \uC11C\uBE44\uC2A4</h2><ul><li><strong>Google:</strong> Google OAuth \uB85C\uADF8\uC778 \uBC0F \uACC4\uC815 \uC778\uC99D</li><li><strong>Supabase:</strong> \uC778\uC99D \uC138\uC158\uACFC \uC2E4\uC2DC\uAC04 \uAE30\uAE30 \uAC04 \uBA54\uC2DC\uC9C0 \uC804\uB2EC \uC778\uD504\uB77C</li><li><strong>Netlify:</strong> \uC6F9\uC0AC\uC774\uD2B8 \uD638\uC2A4\uD305, \uD30C\uC77C \uC804\uC1A1 API \uBC0F \uAE30\uBCF8 \uC811\uC18D \uB85C\uADF8</li><li><strong>Cloudflare R2:</strong> \uC5C5\uB85C\uB4DC\uD55C \uD30C\uC77C\uC758 \uC784\uC2DC \uC800\uC7A5</li></ul><p>\uAC01 \uC81C\uACF5\uC790\uB294 \uD574\uB2F9 \uC11C\uBE44\uC2A4\uB97C \uC81C\uACF5\uD558\uB294 \uBC94\uC704\uC5D0\uC11C \uC815\uBCF4\uB97C \uCC98\uB9AC\uD560 \uC218 \uC788\uC73C\uBA70 \uAC01\uC790\uC758 \uAC1C\uC778\uC815\uBCF4\uCC98\uB9AC\uBC29\uCE68\uC774 \uC801\uC6A9\uB429\uB2C8\uB2E4.</p>\n      <h2>5. \uBCF4\uAD00 \uAE30\uAC04\uACFC \uC0AD\uC81C</h2><p>\uACC4\uC815 \uBC0F \uC778\uC99D \uC815\uBCF4\uB294 \uC11C\uBE44\uC2A4 \uC774\uC6A9 \uAE30\uAC04 \uB3D9\uC548 \uBCF4\uAD00\uD558\uBA70, \uBC95\uB839\uC0C1 \uC758\uBB34\uAC00 \uC5C6\uB294 \uD55C \uACC4\uC815 \uC0AD\uC81C \uC694\uCCAD \uB610\uB294 \uC11C\uBE44\uC2A4 \uC885\uB8CC \uD6C4 \uC9C0\uCCB4 \uC5C6\uC774 \uC0AD\uC81C\uD569\uB2C8\uB2E4. \uD074\uB9BD\uBCF4\uB4DC \uD14D\uC2A4\uD2B8\uB294 \uB370\uC774\uD130\uBCA0\uC774\uC2A4\uC5D0 \uC800\uC7A5\uD558\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4.</p>\n      <h2>6. \uC774\uC6A9\uC790\uC758 \uAD8C\uB9AC</h2><p>\uC774\uC6A9\uC790\uB294 \uC790\uC2E0\uC758 \uAC1C\uC778\uC815\uBCF4\uC5D0 \uB300\uD55C \uC5F4\uB78C, \uC815\uC815, \uC0AD\uC81C, \uCC98\uB9AC \uC815\uC9C0 \uBC0F \uB3D9\uC758 \uCCA0\uD68C\uB97C \uC694\uCCAD\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4. Google \uACC4\uC815\uC758 \uC5F0\uACB0 \uAD8C\uD55C\uC740 Google \uACC4\uC815 \uBCF4\uC548 \uC124\uC815\uC5D0\uC11C\uB3C4 \uCCA0\uD68C\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4.</p>\n      <h2>7. \uC548\uC804\uC131 \uD655\uBCF4 \uC870\uCE58</h2><p>\uACC4\uC815\xB7\uC5F0\uACB0\uBCC4 \uC2E4\uC2DC\uAC04 \uCC44\uB110 \uC811\uADFC \uC81C\uD55C, \uD30C\uC77C \uC811\uADFC \uAD8C\uD55C \uAC80\uC99D\uACFC \uB9CC\uB8CC\uB418\uB294 \uB2E4\uC6B4\uB85C\uB4DC \uC8FC\uC18C, \uC804\uC1A1 \uAD6C\uAC04 \uC554\uD638\uD654(HTTPS/WSS), \uCD5C\uC18C \uAD8C\uD55C \uC815\uCC45\uACFC \uC778\uC99D \uC138\uC158 \uAD00\uB9AC\uB97C \uC801\uC6A9\uD569\uB2C8\uB2E4. \uC774\uC6A9\uC790\uB294 \uACF5\uC6A9 \uCEF4\uD4E8\uD130\uC5D0\uC11C \uB85C\uADF8\uC544\uC6C3\uD558\uACE0 \uBBFC\uAC10\uD55C \uB0B4\uC6A9\uC744 \uBCF5\uC0AC\uD560 \uB54C \uC8FC\uC758\uD574\uC57C \uD569\uB2C8\uB2E4.</p>\n      <h2>8. \uC544\uB3D9\uC758 \uAC1C\uC778\uC815\uBCF4</h2><p>Clipbridge\uB294 \uB9CC 14\uC138 \uBBF8\uB9CC \uC544\uB3D9\uC744 \uB300\uC0C1\uC73C\uB85C \uC81C\uACF5\uB418\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4.</p>\n      <h2>9. \uBB38\uC758</h2><p class="notice">\uAC1C\uC778\uC815\uBCF4 \uAD00\uB828 \uBB38\uC758: <a href="mailto:snari7913@gmail.com"><strong>snari7913@gmail.com</strong></a></p>\n      <h2>10. \uBC29\uCE68 \uBCC0\uACBD</h2><p>\uC911\uC694\uD55C \uBCC0\uACBD\uC774 \uC788\uC744 \uACBD\uC6B0 \uC2DC\uD589 \uC804\uC5D0 \uC6F9\uC0AC\uC774\uD2B8 \uB610\uB294 \uC571\uC744 \uD1B5\uD574 \uC54C\uB9BD\uB2C8\uB2E4.</p>\n    ' };
 
   // site/legal-consent.js
   var CHECK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="icon-check-tick" d="m5 12 4 4L19 6"/><path class="icon-check-mixed" d="M5 12h14"/></svg>';
@@ -1569,24 +1802,28 @@
       if (!LEGAL_DOCUMENTS[name]) return;
       if (!dialog.open) {
         documentOnly = true;
-        dialog.showModal();
+        openDialog(dialog);
       }
       showDocument(name);
     });
     $2("legalBack").addEventListener("click", () => {
-      if (documentOnly) dialog.close();
+      if (documentOnly) closeDialog(dialog);
       else {
         agreementView();
         $2("legalContinue").focus();
       }
     });
-    $2("legalCancel").addEventListener("click", () => dialog.close());
+    $2("legalCancel").addEventListener("click", () => closeDialog(dialog));
     $2("legalContinue").addEventListener("click", () => {
       if (!$2("legalTerms").checked || !$2("legalPrivacy").checked) return;
       storage.setItem(PENDING, LEGAL_VERSION);
       finish?.(true);
       finish = null;
-      dialog.close();
+      closeDialog(dialog);
+    });
+    dialog.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      closeDialog(dialog);
     });
     dialog.addEventListener("close", () => {
       finish?.(false);
@@ -1602,7 +1839,7 @@
       prompting = new Promise((resolve) => {
         finish = resolve;
       });
-      if (!dialog.open) dialog.showModal();
+      openDialog(dialog);
       try {
         return await prompting;
       } finally {
@@ -8587,18 +8824,103 @@ Option 2: Install and provide the "ws" package:
   function readTesterToken(hash) {
     return normalizeTesterToken(new URLSearchParams(hash.replace(/^#/, "")).get("tester"));
   }
-  function testerInviteUrl(value) {
+  function testerInviteUrl(value, inviteId) {
     const token = normalizeTesterToken(value);
     if (!token) throw new Error("invalid_invite");
-    return `https://clipbridge.duckdns.org/invite/#tester=${token}`;
+    const id = typeof inviteId === "string" && /^[0-9a-f-]{36}$/i.test(inviteId) ? `?id=${inviteId}` : "";
+    return `https://clipbridge.duckdns.org/invite/${id}#tester=${token}`;
   }
   function isMobileDevice(device) {
     return /Android|iPhone|iPad|iPod|Mobile/i.test(device.userAgent || "") || device.platform === "MacIntel" && device.maxTouchPoints > 1;
   }
   function legacyInviteRedirect(location2, device) {
     const token = readTesterToken(location2.hash);
-    if (!token || isMobileDevice(device) || new URLSearchParams(location2.search).get("enroll") === "web") return null;
+    if (!token || !isMobileDevice(device) && new URLSearchParams(location2.search).get("enroll") === "web") return null;
     return `/invite/#tester=${token}`;
+  }
+
+  // site/tester-issue.js
+  function setupTesterIssue({ client, root = document, page = window, isActive = () => true }) {
+    const $2 = (id) => root.querySelector("#" + id);
+    const dialog = $2("testerIssueDialog");
+    let busy = false, generation = 0;
+    const message = (text) => {
+      $2("testerIssueMessage").textContent = text;
+    };
+    $2("testerIssueClose")?.addEventListener("click", () => closeDialog(dialog));
+    dialog?.addEventListener("close", () => {
+      ++generation;
+      busy = false;
+      $2("testerIssueSubmit").disabled = false;
+      $2("testerInviteUrl").value = "";
+    });
+    dialog?.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      closeDialog(dialog);
+    });
+    $2("testerIssueForm")?.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (busy || !isActive()) return;
+      const name = $2("testerInviteName").value.trim();
+      if (!name || [...name].length > 40) {
+        message("\uBCC4\uBA85\uC774\uB098 \uC774\uB984\uC744 1~40\uC790\uB85C \uC785\uB825\uD574 \uC8FC\uC138\uC694.");
+        return;
+      }
+      busy = true;
+      const current = ++generation;
+      $2("testerIssueSubmit").disabled = true;
+      message("\uCD08\uB300 \uB9C1\uD06C\uB97C \uB9CC\uB4E4\uACE0 \uC788\uC5B4\uC694\u2026");
+      try {
+        const { data, error } = await client.rpc("create_named_tester_invite", { p_invitee_name: name }).abortSignal(AbortSignal.timeout(12e3));
+        if (error || !data?.token) throw error || new Error("invalid_invite");
+        if (current !== generation || !isActive()) return;
+        $2("testerInviteUrl").value = testerInviteUrl(data.token, data.invite_id);
+        $2("testerIssuedTitle").textContent = `${name}\uB2D8 \uD14C\uC2A4\uD130 \uCF54\uB4DC\uB294 \uC774\uAC83\uC774\uC5D0\uC694!`;
+        dialog.setAttribute?.("aria-labelledby", "testerIssuedTitle");
+        $2("testerIssueNameStep").classList.add("hidden");
+        $2("testerInviteResult").classList.remove("hidden");
+        message("\uD55C \uBA85\uC774 \uC0AC\uC6A9\uD560 \uC218 \uC788\uB294 \uCD08\uB300\uC785\uB2C8\uB2E4. 7\uC77C \uC548\uC5D0 PC\uC5D0\uC11C \uB4F1\uB85D\uD574 \uC8FC\uC138\uC694.");
+      } catch {
+        if (current === generation && isActive()) message("\uCD08\uB300\uB97C \uB9CC\uB4E4\uC9C0 \uBABB\uD588\uC5B4\uC694. \uC5F0\uACB0\uC744 \uD655\uC778\uD558\uACE0 \uB2E4\uC2DC \uC2DC\uB3C4\uD574 \uC8FC\uC138\uC694.");
+      } finally {
+        if (current === generation) {
+          busy = false;
+          $2("testerIssueSubmit").disabled = false;
+        }
+      }
+    });
+    $2("copyTesterLink")?.addEventListener("click", async () => {
+      try {
+        await page.navigator.clipboard.writeText($2("testerInviteUrl").value);
+        message("\uCD08\uB300 \uB9C1\uD06C\uB97C \uBCF5\uC0AC\uD588\uC5B4\uC694.");
+      } catch {
+        $2("testerInviteUrl").focus();
+        $2("testerInviteUrl").select();
+        message("\uB9C1\uD06C\uB97C \uC9C1\uC811 \uBCF5\uC0AC\uD574 \uC8FC\uC138\uC694.");
+      }
+    });
+    return {
+      open() {
+        if (!isActive()) return;
+        ++generation;
+        busy = false;
+        $2("testerIssueSubmit").disabled = false;
+        dialog.setAttribute?.("aria-labelledby", "testerIssueTitle");
+        $2("testerIssueNameStep").classList.remove("hidden");
+        $2("testerInviteResult").classList.add("hidden");
+        $2("testerInviteName").value = "";
+        message("");
+        openDialog(dialog);
+        $2("testerInviteName").focus?.();
+      },
+      stop() {
+        ++generation;
+        busy = false;
+        $2("testerIssueSubmit").disabled = false;
+        $2("testerInviteUrl").value = "";
+        closeDialog(dialog, void 0, { immediate: true });
+      }
+    };
   }
 
   // site/account-menu.js
@@ -8607,7 +8929,8 @@ Option 2: Install and provide the "ws" package:
     const $2 = (id) => root.querySelector(`#${id}`);
     let session;
     let generation = 0;
-    let busy = false;
+    const mobile = isMobileDevice(page.navigator || {});
+    const issuer = setupTesterIssue({ client, root, page, isActive: () => Boolean(session) });
     const fragment = new URLSearchParams(page.location.hash.slice(1));
     const token = fragment.get("tester");
     if (token && /^[0-9a-f]{64}$/i.test(token)) {
@@ -8652,54 +8975,30 @@ Option 2: Install and provide the "ws" package:
       }
     }
     $2("closeAccountMenu")?.addEventListener("click", () => {
-      $2("accountMenu").open = false;
-      $2("accountMenu").querySelector?.("summary")?.focus();
+      closeMenu($2("accountMenu"), { focus: true });
     });
     $2("accountMenu").addEventListener("toggle", () => {
       if ($2("accountMenu").open) refresh();
     });
     root.addEventListener("keydown", (event) => {
       if (event.key === "Escape" && $2("accountMenu").open && !event.target?.closest?.("dialog")) {
-        $2("accountMenu").open = false;
-        $2("accountMenu").querySelector?.("summary")?.focus();
+        closeMenu($2("accountMenu"), { focus: true });
       }
     });
     root.addEventListener("click", (event) => {
-      if (!$2("accountMenu").contains(event.target)) $2("accountMenu").open = false;
+      if (!$2("accountMenu").contains(event.target)) closeMenu($2("accountMenu"));
     });
-    $2("issueTesterLink").addEventListener("click", async () => {
-      if (busy || !session) return;
-      busy = true;
-      const current = generation;
-      $2("issueTesterLink").disabled = true;
-      $2("accountMenuMessage").textContent = "\uB9C1\uD06C \uBC1C\uAE09 \uC911\u2026";
-      try {
-        const data = await rpc("create_tester_invite");
-        if (current !== generation) return;
-        $2("testerInviteUrl").value = testerInviteUrl(data.token);
-        $2("testerInviteResult").classList.remove("hidden");
-        $2("accountMenuMessage").textContent = "\uD55C \uBA85\uC774 \uC0AC\uC6A9\uD560 \uC218 \uC788\uB294 \uB9C1\uD06C\uC785\uB2C8\uB2E4. 7\uC77C \uC548\uC5D0 \uB4F1\uB85D\uD574 \uC8FC\uC138\uC694.";
-      } catch {
-        if (current === generation) $2("accountMenuMessage").textContent = "\uB9C1\uD06C\uB97C \uBC1C\uAE09\uD558\uC9C0 \uBABB\uD588\uC5B4\uC694. \uAC1C\uBC1C\uC790 \uACC4\uC815\uACFC \uC5F0\uACB0\uC744 \uD655\uC778\uD558\uC138\uC694.";
-      } finally {
-        busy = false;
-        $2("issueTesterLink").disabled = false;
-      }
-    });
-    $2("copyTesterLink").addEventListener("click", async () => {
-      try {
-        await page.navigator.clipboard.writeText($2("testerInviteUrl").value);
-        $2("accountMenuMessage").textContent = "\uD14C\uC2A4\uD130 \uB9C1\uD06C\uB97C \uBCF5\uC0AC\uD588\uC5B4\uC694.";
-      } catch {
-        $2("testerInviteUrl").focus();
-        $2("testerInviteUrl").select();
-        $2("accountMenuMessage").textContent = "\uB9C1\uD06C\uB97C \uC9C1\uC811 \uBCF5\uC0AC\uD574 \uC8FC\uC138\uC694.";
+    $2("issueTesterLink").addEventListener("click", () => {
+      if (session) {
+        closeMenu($2("accountMenu"), { immediate: true });
+        issuer.open();
       }
     });
     return {
       async acceptInvite(value) {
         const token2 = normalizeTesterToken(value);
         if (!token2) throw new Error("invalid_invite");
+        if (mobile) throw new Error("desktop_required");
         storage.setItem(INVITE_STORAGE, token2);
         $2("testerNotice").classList.remove("hidden");
         $2("testerNotice").textContent = "\uD14C\uC2A4\uD130 \uCD08\uB300 \uB9C1\uD06C\uC785\uB2C8\uB2E4. \uB85C\uADF8\uC778\uD558\uBA74 Pro \uB4F1\uB85D\uC774 \uC644\uB8CC\uB429\uB2C8\uB2E4.";
@@ -8719,7 +9018,12 @@ Option 2: Install and provide the "ws" package:
         $2("testerInviteUrl").value = "";
         $2("testerInviteResult").classList.add("hidden");
         $2("issueTesterLink").classList.add("hidden");
-        const pending = storage.getItem(INVITE_STORAGE);
+        let pending = storage.getItem(INVITE_STORAGE);
+        if (pending && mobile) {
+          pending = null;
+          storage.removeItem(INVITE_STORAGE);
+          $2("testerNotice").textContent = "\uD14C\uC2A4\uD130 \uB4F1\uB85D\uC740 PC\uC5D0\uC11C\uB9CC \uD560 \uC218 \uC788\uC5B4\uC694. \uAC19\uC740 \uB9C1\uD06C\uB97C PC\uC5D0\uC11C \uC5F4\uC5B4\uC8FC\uC138\uC694.";
+        }
         if (pending) {
           $2("testerNotice").classList.remove("hidden");
           $2("testerNotice").textContent = "Pro \uB4F1\uB85D \uC911\u2026";
@@ -8751,6 +9055,7 @@ Option 2: Install and provide the "ws" package:
       stop() {
         ++generation;
         session = null;
+        issuer.stop();
         render({ developer: false, pro: false });
         $2("accountMenu").open = false;
         $2("accountMenu").classList.add("hidden");

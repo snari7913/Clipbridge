@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setupAccountMenu, testerInviteUrl } from '../site/account-menu.js';
 
-function fixture({ developer = false, token = null, pro = false } = {}) {
+function fixture({ developer = false, token = null, pro = false, mobile = false } = {}) {
   let proActive = pro;
   let accessFailed = false;
   const elements = new Map();
@@ -11,7 +11,7 @@ function fixture({ developer = false, token = null, pro = false } = {}) {
       const classes = new Set(['hidden']);
       elements.set(id, { textContent: '', value: '', open: false, disabled: false,
         classList: { add: name => classes.add(name), remove: name => classes.delete(name), toggle: (name, value) => value ? classes.add(name) : classes.delete(name), contains: name => classes.has(name) },
-        handlers: {}, addEventListener(event, handler) { this.handlers[event] = handler; }, contains() { return false; },
+        showModal(){this.open=true;},close(){this.open=false;},handlers: {}, addEventListener(event, handler) { this.handlers[event] = handler; }, contains() { return false; },
       });
     }
     return elements.get(id);
@@ -19,11 +19,11 @@ function fixture({ developer = false, token = null, pro = false } = {}) {
   const stored = new Map();
   const calls = [];
   const storage = { getItem: name => stored.get(name), setItem: (name, value) => stored.set(name, value), removeItem: name => stored.delete(name) };
-  const page = { location: { hash: token ? '#tester=' + token : '', pathname: '/app/', search: '' }, history: { replaceState() {} } };
+  const page = { navigator:{userAgent:mobile?'iPhone Mobile':'Windows NT 10.0'}, location: { hash: token ? '#tester=' + token : '', pathname: '/app/', search: '' }, history: { replaceState() {} } };
   const client = { rpc(name, args) { calls.push({ name, args }); return { async abortSignal() {
     if (name === 'redeem_tester_invite') proActive = true;
     if (accessFailed && name === 'get_account_access') return {error: new Error('offline')};
-    return { data: name === 'create_tester_invite' ? { token: 'b'.repeat(64) } : { developer, pro: name === 'redeem_tester_invite' || proActive }, error: null };
+    return { data: name === 'create_named_tester_invite' ? { token: 'b'.repeat(64),invite_id:'12345678-1234-4234-8234-123456789abc' } : { developer, pro: name === 'redeem_tester_invite' || proActive }, error: null };
   } }; } };
   const menu = setupAccountMenu({ client, root, storage, page });
   return { menu, calls, stored, setPro: value => { proActive = value; }, failAccess: () => { accessFailed = true; }, get: id => root.querySelector('#' + id) };
@@ -38,7 +38,10 @@ test('only the server-confirmed developer sees invitation issuance', async () =>
   assert.equal(owner.get('issueTesterLink').classList.contains('hidden'), false);
   assert.equal(owner.get('menuAccountEmail').textContent, 'snari7913@gmail.com');
   await owner.get('issueTesterLink').handlers.click();
-  assert.equal(owner.get('testerInviteUrl').value, testerInviteUrl('b'.repeat(64)));
+  assert.equal(owner.get('testerIssueDialog').open,true);
+  owner.get('testerInviteName').value='테스터';
+  await owner.get('testerIssueForm').handlers.submit({preventDefault(){}});
+  assert.equal(owner.get('testerInviteUrl').value, testerInviteUrl('b'.repeat(64),'12345678-1234-4234-8234-123456789abc'));
   owner.menu.stop();
   assert.equal(owner.get('testerInviteUrl').value, '');
   assert.equal(owner.get('accountMenu').classList.contains('hidden'), true);
@@ -111,4 +114,10 @@ test('an existing Pro account cannot register again or consume an invitation', a
   assert.equal(ui.stored.size,0);
   assert.equal(ui.get('testerNotice').textContent,'이미 Pro를 사용 중인 계정입니다.');
   assert.equal(ui.get('sendFileButton').classList.contains('hidden'),false);
+});
+
+test('a pending invitation cannot enroll a mobile account',async()=>{
+ const ui=fixture({token:'a'.repeat(64),mobile:true});await ui.menu.start({user:{email:'mobile@example.invalid'}});
+ assert.equal(ui.calls.filter(c=>c.name==='redeem_tester_invite').length,0);
+ assert.match(ui.get('testerNotice').textContent,/PC/);assert.equal(ui.stored.size,0);
 });

@@ -4,10 +4,11 @@ export function normalizeTesterToken(value) {
 export function readTesterToken(hash) {
   return normalizeTesterToken(new URLSearchParams(hash.replace(/^#/, '')).get('tester'));
 }
-export function testerInviteUrl(value) {
+export function testerInviteUrl(value, inviteId) {
   const token = normalizeTesterToken(value);
   if (!token) throw new Error('invalid_invite');
-  return `https://clipbridge.duckdns.org/invite/#tester=${token}`;
+  const id=typeof inviteId==='string'&&/^[0-9a-f-]{36}$/i.test(inviteId)?`?id=${inviteId}`:'';
+  return `https://clipbridge.duckdns.org/invite/${id}#tester=${token}`;
 }
 export function desktopTesterInviteUrl(value) {
   const token = normalizeTesterToken(value);
@@ -24,6 +25,6 @@ export function isMobileDevice(device) {
 }
 export function legacyInviteRedirect(location, device) {
   const token = readTesterToken(location.hash);
-  if (!token || isMobileDevice(device) || new URLSearchParams(location.search).get('enroll') === 'web') return null;
+  if (!token || (!isMobileDevice(device) && new URLSearchParams(location.search).get('enroll') === 'web')) return null;
   return `/invite/#tester=${token}`;
 }

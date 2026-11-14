@@ -63,3 +63,17 @@ button[aria-busy=true] { cursor:progress; }
 .mobile-footer a { display:inline-flex; align-items:center; min-height:32px; padding:4px 0; }
 .account-menu summary, .icon-button { -webkit-app-region:no-drag; }
 @media (prefers-reduced-motion:reduce) { .friend-chevron { transition:none; } }
+.tester-issue-dialog { width:min(480px,calc(100vw - 32px)); max-height:calc(100dvh - 48px); margin:auto; padding:0; border:1px solid #ffffffdc; border-radius:28px; color:var(--cb-ink); background:rgba(248,251,250,.9); box-shadow:0 24px 80px #20363438; backdrop-filter:blur(24px); -webkit-backdrop-filter:blur(24px); }
+.tester-issue-dialog::backdrop { background:#2036344d; backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); }
+.tester-issue-sheet { padding:28px; }
+.tester-issue-sheet > header { display:flex; justify-content:space-between; align-items:center; }
+.tester-issue-sheet .icon-button { width:36px; height:36px; display:grid; place-items:center; padding:8px; border:0; border-radius:50%; background:var(--cb-soft); color:var(--cb-ink); }
+.tester-issue-sheet h2 { font-size:25px; line-height:1.4; margin:24px 0 12px; letter-spacing:-.035em; word-break:keep-all; overflow-wrap:anywhere; }
+.tester-issue-sheet p { color:var(--cb-muted); font-size:13px; line-height:1.7; word-break:keep-all; }
+.tester-issue-sheet label { display:block; margin:22px 0 8px; font-size:13px; }
+.tester-issue-sheet input { width:100%; min-width:0; min-height:48px; padding:12px; border:1px solid var(--cb-line); border-radius:12px; background:#ffffffb3; color:var(--cb-ink); font:inherit; }
+.tester-issue-sheet input[readonly] { font-size:12px; }
+.tester-issue-sheet .friend-button { width:100%; margin-top:18px; }
+#testerIssueMessage { min-height:22px; margin:18px 0 0; }
+@media(prefers-reduced-transparency:reduce){.tester-issue-dialog{background:#f8fbfa;backdrop-filter:none}.tester-issue-dialog::backdrop{backdrop-filter:none;background:#20363499}}
+.tester-issue-dialog #testerInviteResult { margin:0; padding:0; border:0; background:transparent; }

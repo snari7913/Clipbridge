@@ -1,0 +1,25 @@
+:root { --cb-motion-ease:cubic-bezier(.22,1,.36,1); --cb-motion-fast:160ms; --cb-motion-normal:280ms; }
+/* State changes stay responsive; only visual properties are interpolated. */
+button,a,input,summary,.badge,.connection-pill,.device,.file-transfer,.pro-card,.device-choice-item {
+  transition-property:background-color,border-color,color,box-shadow,opacity,transform;
+  transition-duration:var(--cb-motion-fast);
+  transition-timing-function:var(--cb-motion-ease);
+}
+input { transition-property:background-color,border-color,box-shadow; }
+.switch-row i,.switch-row i::after,.legal-check input,.legal-check-icon,.friend-chevron { transition-duration:220ms; transition-timing-function:var(--cb-motion-ease); }
+.legal-check-icon { transition-property:opacity; }
+.account-menu[open] .account-dropdown,.legal-dialog[open] { animation:none; }
+.friend-tabs { position:relative; isolation:isolate; }
+.friend-tabs::before { content:""; position:absolute; z-index:0; top:4px; bottom:4px; left:4px; width:calc((100% - 12px)/2); border-radius:999px; background:#fff; box-shadow:0 2px 5px #213c2e08; transform:translateX(0); transition:transform var(--cb-motion-normal) var(--cb-motion-ease); pointer-events:none; }
+.friend-tabs:has(button:nth-child(2)[aria-selected="true"])::before { transform:translateX(calc(100% + 4px)); }
+.friend-tabs button { position:relative; z-index:1; }
+.friend-tabs button[aria-selected="true"] { background:transparent; box-shadow:none; }
+.device-choice-item[aria-pressed="true"] { border-color:var(--cb-primary,#1eb8aa); background:var(--cb-soft,#edf9f7); box-shadow:0 0 0 1px #1eb8aa26; }
+@media (hover:hover) and (pointer:fine) {
+  button:not(:disabled):hover,a.primary:hover,summary:hover { transform:translateY(-1px); }
+}
+button:not(:disabled):active,a.primary:active,summary:active { transform:scale(.98); transition-duration:90ms; }
+@media (prefers-reduced-motion:reduce) {
+  *,*::before,*::after { animation:none !important; transition:none !important; scroll-behavior:auto !important; }
+  button:not(:disabled):hover,a.primary:hover,summary:hover,button:not(:disabled):active,a.primary:active,summary:active { transform:none; }
+}

@@ -1,8 +1,9 @@
-import { releaseLabel } from '../site/release-version.js';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { connectionView, fileLifetime } from '../site/ui-state.js';
 import '../site/ui-foundation.css';
 import '../site/device-selection.css';
+import '../site/ui-motion.css';
+import '../site/ui-motion.js';
 import { setupDeviceSelection, deviceIcon } from '../site/device-selection.js';
 import { setupLegalConsent } from '../site/legal-consent.js';
 import { createClient } from '../node_modules/@supabase/supabase-js/dist/module/index.js';
@@ -123,7 +124,7 @@ async function checkForUpdate() {
       check, getCurrent: () => state.update, isUpdating: () => Boolean(state.updating),
       onAvailable: update => {
         state.update = update;
-        $('#updateTitle').textContent = `Clipbridge ${releaseLabel(update.version)} 업데이트 가능`;
+        $('#updateTitle').textContent = `Clipbridge ${update.version} 업데이트 가능`;
         $('#updateDetail').textContent = '새 버전을 사용할 수 있습니다.';
         $('#updateButton').textContent = '지금 업데이트';
         $('#updateBanner').classList.remove('hidden');
@@ -155,7 +156,7 @@ $('#updateButton').addEventListener('click', async () => {
       onUpdate: (update) => {
         state.update = update;
         if (update) {
-          $('#updateTitle').textContent = `Clipbridge ${releaseLabel(update.version)} 업데이트 가능`;
+          $('#updateTitle').textContent = `Clipbridge ${update.version} 업데이트 가능`;
           $('#updateDetail').textContent = update.body || '새 버전을 내려받습니다.';
         }
       },

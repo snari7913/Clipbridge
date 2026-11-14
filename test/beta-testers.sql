@@ -3,7 +3,9 @@ alter table auth.users add column email_confirmed_at timestamptz;
 update auth.users set email = 'snari7913@gmail.com', email_confirmed_at = now()
   where id = '00000000-0000-4000-8000-000000000001';
 \ir ../supabase/beta-testers.sql
+\ir ../supabase/tester-personalization.sql
 \ir ../supabase/beta-testers.sql
+\ir ../supabase/tester-personalization.sql
 
 do $$
 declare owner_id uuid := '00000000-0000-4000-8000-000000000001';
@@ -77,6 +79,52 @@ begin
   set local role authenticated;
   perform set_config('request.jwt.claim.sub', owner_id::text, true);
   assert not public.is_clipbridge_developer();
+  reset role;
+end;
+$$;
+
+do $$
+declare invitation jsonb; preview jsonb; card jsonb;
+  owner_id uuid := '00000000-0000-4000-8000-000000000001';
+  newcomer uuid := gen_random_uuid();
+begin
+  update auth.users set email_confirmed_at=now() where id=owner_id;
+  insert into auth.users(id,email,email_confirmed_at) values(newcomer,'named-test@example.invalid',now());
+  perform set_config('request.jwt.claim.sub',owner_id::text,true);
+  set local role authenticated;
+  invitation:=public.create_named_tester_invite('  별명 테스트  ');
+  assert invitation->>'invitee_name'='별명 테스트';
+  assert invitation->>'invite_id' is not null;
+  begin
+    perform public.create_named_tester_invite(' ');
+    raise exception 'Empty name accepted';
+  exception when raise_exception then if sqlerrm<>'invalid_invitee_name' then raise; end if; end;
+  set local role anon;
+  preview:=public.get_tester_invite_preview(invitation->>'token');
+  assert preview->>'invitee_name'='별명 테스트';
+  card:=public.get_tester_invite_card((invitation->>'invite_id')::uuid);
+  assert card=jsonb_build_object('invitee_name','별명 테스트');
+  assert not (card ? 'token');
+  perform set_config('request.jwt.claim.sub',newcomer::text,true);
+  set local role authenticated;
+  begin
+    perform public.create_named_tester_invite('Forbidden');
+    raise exception 'Non-developer created a named invite';
+  exception when raise_exception then if sqlerrm<>'forbidden' then raise; end if; end;
+  perform set_config('request.headers','{"user-agent":"Mozilla/5.0 iPhone Mobile"}',true);
+  begin
+    perform public.redeem_tester_invite(invitation->>'token');
+    raise exception 'Mobile claimed a tester invitation';
+  exception when raise_exception then if sqlerrm<>'desktop_required' then raise; end if; end;
+  assert not (public.get_account_access()->>'pro')::boolean;
+  assert public.get_tester_invite_preview(invitation->>'token') is not null;
+  perform set_config('request.headers','{"user-agent":"Mozilla/5.0 Windows NT 10.0"}',true);
+  assert (public.redeem_tester_invite(invitation->>'token')->>'pro')::boolean;
+  assert public.get_tester_invite_card((invitation->>'invite_id')::uuid) is null;
+  begin
+    perform public.get_tester_invite_preview(invitation->>'token');
+    raise exception 'Used invite preview remained available';
+  exception when raise_exception then if sqlerrm<>'invite_used' then raise; end if; end;
   reset role;
 end;
 $$;

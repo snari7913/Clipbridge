@@ -1,4 +1,6 @@
-import { testerInviteUrl, normalizeTesterToken } from './tester-invite.js';
+import { setupTesterIssue } from './tester-issue.js';
+import { closeMenu } from './ui-motion.js';
+import { testerInviteUrl, normalizeTesterToken, isMobileDevice } from './tester-invite.js';
 export { testerInviteUrl };
 
 const INVITE_STORAGE = 'clipbridge-tester-invite';
@@ -7,7 +9,8 @@ export function setupAccountMenu({ client, root = document, storage = sessionSto
   const $ = id => root.querySelector(`#${id}`);
   let session;
   let generation = 0;
-  let busy = false;
+  const mobile=isMobileDevice(page.navigator||{});
+  const issuer=setupTesterIssue({client,root,page,isActive:()=>Boolean(session)});
   const fragment = new URLSearchParams(page.location.hash.slice(1));
   const token = fragment.get('tester');
   if (token && /^[0-9a-f]{64}$/i.test(token)) {
@@ -52,34 +55,17 @@ export function setupAccountMenu({ client, root = document, storage = sessionSto
       return null;
     }
   }
-  $('closeAccountMenu')?.addEventListener('click', () => { $('accountMenu').open = false; $('accountMenu').querySelector?.('summary')?.focus(); });
+  $('closeAccountMenu')?.addEventListener('click', () => { closeMenu($('accountMenu'),{focus:true}); });
   $('accountMenu').addEventListener('toggle', () => { if ($('accountMenu').open) refresh(); });
-  root.addEventListener('keydown', event => { if(event.key==='Escape' && $('accountMenu').open && !event.target?.closest?.('dialog')){ $('accountMenu').open=false; $('accountMenu').querySelector?.('summary')?.focus(); } });
-  root.addEventListener('click', event => { if (!$('accountMenu').contains(event.target)) $('accountMenu').open = false; });
-  $('issueTesterLink').addEventListener('click', async () => {
-    if (busy || !session) return;
-    busy = true;
-    const current = generation;
-    $('issueTesterLink').disabled = true;
-    $('accountMenuMessage').textContent = '링크 발급 중…';
-    try {
-      const data = await rpc('create_tester_invite');
-      if (current !== generation) return;
-      $('testerInviteUrl').value = testerInviteUrl(data.token);
-      $('testerInviteResult').classList.remove('hidden');
-      $('accountMenuMessage').textContent = '한 명이 사용할 수 있는 링크입니다. 7일 안에 등록해 주세요.';
-    } catch { if (current === generation) $('accountMenuMessage').textContent = '링크를 발급하지 못했어요. 개발자 계정과 연결을 확인하세요.'; }
-    finally { busy = false; $('issueTesterLink').disabled = false; }
-  });
-  $('copyTesterLink').addEventListener('click', async () => {
-    try { await page.navigator.clipboard.writeText($('testerInviteUrl').value); $('accountMenuMessage').textContent = '테스터 링크를 복사했어요.'; }
-    catch { $('testerInviteUrl').focus(); $('testerInviteUrl').select(); $('accountMenuMessage').textContent = '링크를 직접 복사해 주세요.'; }
-  });
+  root.addEventListener('keydown', event => { if(event.key==='Escape' && $('accountMenu').open && !event.target?.closest?.('dialog')){ closeMenu($('accountMenu'),{focus:true}); } });
+  root.addEventListener('click', event => { if (!$('accountMenu').contains(event.target)) closeMenu($('accountMenu')); });
+  $('issueTesterLink').addEventListener('click',()=>{if(session){closeMenu($('accountMenu'),{immediate:true});issuer.open();}});
 
   return {
     async acceptInvite(value) {
       const token = normalizeTesterToken(value);
       if (!token) throw new Error('invalid_invite');
+      if(mobile)throw new Error('desktop_required');
       storage.setItem(INVITE_STORAGE, token);
       $('testerNotice').classList.remove('hidden');
       $('testerNotice').textContent = '테스터 초대 링크입니다. 로그인하면 Pro 등록이 완료됩니다.';
@@ -97,7 +83,8 @@ export function setupAccountMenu({ client, root = document, storage = sessionSto
       $('testerInviteUrl').value = '';
       $('testerInviteResult').classList.add('hidden');
       $('issueTesterLink').classList.add('hidden');
-      const pending = storage.getItem(INVITE_STORAGE);
+      let pending = storage.getItem(INVITE_STORAGE);
+      if(pending&&mobile){pending=null;storage.removeItem(INVITE_STORAGE);$('testerNotice').textContent='테스터 등록은 PC에서만 할 수 있어요. 같은 링크를 PC에서 열어주세요.';}
       if (pending) {
         $('testerNotice').classList.remove('hidden');
         $('testerNotice').textContent = 'Pro 등록 중…';
@@ -127,7 +114,7 @@ export function setupAccountMenu({ client, root = document, storage = sessionSto
       await refresh();
     },
     stop() {
-      ++generation; session = null;
+      ++generation; session = null;issuer.stop();
       render({ developer: false, pro: false });
       $('accountMenu').open = false;
       $('accountMenu').classList.add('hidden');

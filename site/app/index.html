@@ -24,7 +24,6 @@
           <div id="accountDrawer" class="account-dropdown" role="region" aria-label="내 계정 메뉴"><div class="drawer-heading"><span>내 계정</span><button id="closeAccountMenu" class="icon-button" type="button" aria-label="메뉴 닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
             <strong id="menuAccountEmail">내 계정</strong><span id="accountRole">계정 확인 중</span>
             <button id="issueTesterLink" class="friend-button hidden" type="button">테스터 링크 발급</button>
-            <div id="testerInviteResult" class="hidden"><label for="testerInviteUrl">테스터 초대 링크</label><input id="testerInviteUrl" readonly /><button id="copyTesterLink" class="friend-button secondary" type="button">링크 복사</button></div>
             <p id="accountMenuMessage" role="status" aria-live="polite"></p><button id="changeDeviceButton" class="friend-button secondary" type="button">연결 기기 변경</button><nav class="drawer-links"><button type="button" data-legal="terms">서비스 이용약관</button><button type="button" data-legal="privacy">개인정보처리방침</button></nav><button id="logoutButton" class="menu-logout" type="button">로그아웃</button>
           </div>
         </details>
@@ -108,6 +107,11 @@
         <p>© 2026 Clipbridge</p>
       </footer>
     </main>
+    <dialog id="testerIssueDialog" class="tester-issue-dialog" aria-labelledby="testerIssueTitle">
+      <div class="tester-issue-sheet"><header><span class="pro-label">테스터 초대</span><button id="testerIssueClose" class="icon-button" type="button" aria-label="초대 창 닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
+      <div id="testerIssueNameStep"><h2 id="testerIssueTitle">테스터님 별명/이름은 무엇이에요?</h2><p>초대받을 분의 별명이나 이름을 적어 주세요. 환영 화면에 표시됩니다.</p><form id="testerIssueForm"><label for="testerInviteName">별명 또는 이름</label><input id="testerInviteName" name="invitee_name" maxlength="40" autocomplete="off" placeholder="별명도 좋아요" required /><button id="testerIssueSubmit" class="friend-button" type="submit">초대 링크 만들기</button></form></div>
+      <div id="testerInviteResult" class="hidden"><h2 id="testerIssuedTitle"></h2><label for="testerInviteUrl">이 링크를 보내 주세요</label><input id="testerInviteUrl" readonly /><button id="copyTesterLink" class="friend-button" type="button">링크 복사</button></div><p id="testerIssueMessage" role="status" aria-live="polite"></p></div>
+    </dialog>
     <script src="app.bundle.js"></script>
   </body>
 </html>

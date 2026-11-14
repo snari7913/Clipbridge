@@ -2,6 +2,7 @@
 import base64
 from datetime import datetime, timezone
 import json
+import hashlib
 from pathlib import Path
 import plistlib
 import re
@@ -17,9 +18,10 @@ def prepare(artifacts, root):
     artifacts, root = Path(artifacts), Path(root)
     package = json.loads((root / 'package.json').read_text())
     version = package['version']
-    release_version = package.get('releaseVersion', version)
-    if not re.fullmatch(r'\d+\.\d+\.\d+(?:\.\d+)?', release_version):
-        raise ValueError('Invalid public release version')
+    if 'releaseVersion' in package:
+        raise ValueError('Use one version for the app, updater and public labels')
+    if not re.fullmatch(r'\d+\.\d+\.\d+', version):
+        raise ValueError('Invalid release version')
     config = json.loads((root / 'src-tauri/tauri.conf.json').read_text())
     if config['version'] != version:
         raise ValueError('App and package versions differ')
@@ -54,21 +56,26 @@ def prepare(artifacts, root):
             signatures[platform] = base64.b64encode(decoded).decode()
     # Do not alter the public manifest or copy downloads until BOTH signatures
     # have verified against the key already trusted by installed clients.
-    destination = root / 'site/updates' / version
-    destination.mkdir(parents=True, exist_ok=True)
     names = {
-        'windows-x86_64': f'Clipbridge_{release_version}_x64-setup.exe',
-        'darwin-aarch64': f'Clipbridge-{release_version}-darwin-aarch64.app.tar.gz',
+        'windows-x86_64': f'Clipbridge_{version}_x64-setup.exe',
+        'darwin-aarch64': f'Clipbridge-{version}-darwin-aarch64.app.tar.gz',
     }
+    relative = Path(version)
+    destination = root / 'site/updates' / relative
+    # Preserve signed downloads from earlier releases with the same version.
+    if any((destination / names[key]).exists() and (destination / names[key]).read_bytes() != binary.read_bytes() for key, binary in binaries.items()):
+        digest = hashlib.sha256(b''.join(hashlib.sha256(binaries[key].read_bytes()).digest() for key in sorted(binaries))).hexdigest()[:12]
+        relative /= digest
+        destination = root / 'site/updates' / relative
+    destination.mkdir(parents=True, exist_ok=True)
     platforms = {}
     for platform, binary in binaries.items():
         name = names[platform]
         shutil.copyfile(binary, destination / name)
         (destination / (name + '.sig')).write_text(signatures[platform] + '\n')
-        platforms[platform] = {'url': f'{base_url}/{version}/{name}', 'signature': signatures[platform]}
+        platforms[platform] = {'url': f'{base_url}/{relative.as_posix()}/{name}', 'signature': signatures[platform]}
     manifest = {
         'version': version,
-        'display_version': release_version,
         'notes': (root / 'site/updates/notes.txt').read_text().strip() if (root / 'site/updates/notes.txt').exists() else 'Clipbridge 새 버전 업데이트',
         'pub_date': datetime.now(timezone.utc).isoformat(),
         'platforms': platforms,
@@ -79,13 +86,13 @@ def prepare(artifacts, root):
         source = platform_script.read_text()
         source = re.sub(r"href: '[^']*Clipbridge_[^']*x64-setup\.exe'", f"href: '{platforms['windows-x86_64']['url']}'", source)
         source = re.sub(r"href: '[^']*(?:darwin-aarch64\.app\.tar\.gz|aarch64\.dmg)'", f"href: '{platforms['darwin-aarch64']['url']}'", source)
-        source = re.sub(r'베타 \d+\.\d+\.\d+(?:\.\d+)?', f'베타 {release_version}', source)
+        source = re.sub(r'베타 \d+\.\d+\.\d+(?:\.\d+)?', f'베타 {version}', source)
         platform_script.write_text(source)
     index = root / 'site/index.html'
     if index.exists():
         source = index.read_text()
         source = re.sub(r'href="[^"]*Clipbridge[^\"]*(?:darwin-aarch64\.app\.tar\.gz|aarch64\.dmg)"', f'href="{platforms["darwin-aarch64"]["url"]}"', source)
-        source = re.sub(r'Apple Silicon · 베타 \d+\.\d+\.\d+(?:\.\d+)?', f'Apple Silicon · 베타 {release_version}', source)
+        source = re.sub(r'Apple Silicon · 베타 \d+\.\d+\.\d+(?:\.\d+)?', f'Apple Silicon · 베타 {version}', source)
         index.write_text(source)
     return manifest
 

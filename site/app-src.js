@@ -1,6 +1,8 @@
 import { connectionView, fileLifetime } from './ui-state.js';
 import './ui-foundation.css';
 import './device-selection.css';
+import './ui-motion.css';
+import './ui-motion.js';
 import { setupDeviceSelection } from './device-selection.js';
 import { setupLegalConsent } from './legal-consent.js';
 import { createClient } from '../node_modules/@supabase/supabase-js/dist/module/index.js';

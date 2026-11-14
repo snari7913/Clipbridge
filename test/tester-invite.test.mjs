@@ -13,10 +13,10 @@ test('public invitations use a universal landing page and keep the token out of 
 test('legacy desktop invitations offer app enrollment; explicit browser enrollment stays available',()=>{
   assert.equal(legacyInviteRedirect({hash:'#tester='+token,search:''},desktop),'/invite/#tester='+token);
   assert.equal(legacyInviteRedirect({hash:'#tester='+token,search:'?enroll=web'},desktop),null);
-  assert.equal(legacyInviteRedirect({hash:'#tester='+token,search:''},{userAgent:'iPhone'}),null);
+  assert.equal(legacyInviteRedirect({hash:'#tester='+token,search:''},{userAgent:'iPhone'}),'/invite/#tester='+token);
   assert.equal(legacyInviteRedirect({hash:'#tester=bad',search:''},desktop),null);
 });
-test('iPad desktop user agents still use mobile enrollment',()=>{
+test('iPad desktop user agents are recognized as mobile devices',()=>{
   assert.equal(isMobileDevice({userAgent:'Macintosh',platform:'MacIntel',maxTouchPoints:5}),true);
   assert.equal(isMobileDevice(desktop),false);
 });

@@ -10,7 +10,7 @@
     <meta property="og:image" content="https://clipbridge.duckdns.org/assets/icon.png" />
     <meta property="og:image:alt" content="Clipbridge 로고" />
     <meta name="twitter:card" content="summary" />
-  </head>
+  <link rel="stylesheet" href="ui-motion.css" /><script type="module" src="ui-motion.js"></script></head>
 <body class="legal-page">
   <header class="nav wrap"><a class="brand" href="/"><img src="assets/icon.png" alt="" /><span>Clipbridge</span></a><nav><a href="/">홈으로</a><a href="terms.html">서비스 이용약관</a></nav></header>
   <main class="legal">
@@ -18,7 +18,7 @@
     <article>
       <p>Clipbridge 운영자(이하 “운영자”)는 이용자의 개인정보를 중요하게 생각합니다. 이 방침은 Clipbridge 데스크톱 앱과 웹사이트에서 어떤 정보를 처리하고 왜 처리하는지 설명합니다.</p>
       <h2>1. 처리하는 정보</h2>
-      <ul><li><strong>계정 정보:</strong> 이메일 로그인 시 이메일 주소와 계정 식별자를 처리하며, 인증 메일 발송과 계정 인증에 사용합니다. Google 로그인을 선택하면 Google에서 제공하는 이메일 주소, 계정 식별자와 기본 프로필 정보를 처리합니다.</li><li><strong>기기 및 연결 정보:</strong> 기기 이름, 운영체제 종류, 접속 상태와 연결 시각을 동일 계정 기기 표시 및 실시간 연결에 사용합니다.</li><li><strong>클립보드 텍스트:</strong> 이용자가 동기화를 켠 상태에서 복사한 텍스트를 동일 계정 또는 임시 코드로 연결한 다른 계정의 기기에 실시간 전달합니다.</li><li><strong>파일 전송:</strong> 전송한 파일과 파일명·크기·보낸 계정·받는 기기 등의 전송 정보를 처리합니다. 파일은 최대 24시간 다운로드할 수 있으며 만료 후 저장소 정리 대상이 됩니다.</li><li><strong>가입 동의 및 베타 초대:</strong> 동의한 약관·방침 버전과 동의 시각, 초대 발급·사용 정보와 Pro 권한을 계정에 연결해 보관합니다. 초대 토큰은 서버에 해시로 저장됩니다.</li><li><strong>기술 로그:</strong> 안정성과 보안을 위해 인증·연결 과정에서 IP 주소, 오류 및 요청 시각 등의 정보가 인프라 제공자에 의해 제한적으로 기록될 수 있습니다.</li></ul>
+      <ul><li><strong>계정 정보:</strong> 이메일 로그인 시 이메일 주소와 계정 식별자를 처리하며, 인증 메일 발송과 계정 인증에 사용합니다. Google 로그인을 선택하면 Google에서 제공하는 이메일 주소, 계정 식별자와 기본 프로필 정보를 처리합니다.</li><li><strong>기기 및 연결 정보:</strong> 기기 이름, 운영체제 종류, 접속 상태와 연결 시각을 동일 계정 기기 표시 및 실시간 연결에 사용합니다.</li><li><strong>클립보드 텍스트:</strong> 이용자가 동기화를 켠 상태에서 복사한 텍스트를 동일 계정 또는 임시 코드로 연결한 다른 계정의 기기에 실시간 전달합니다.</li><li><strong>파일 전송:</strong> 전송한 파일과 파일명·크기·보낸 계정·받는 기기 등의 전송 정보를 처리합니다. 파일은 최대 24시간 다운로드할 수 있으며 만료 후 저장소 정리 대상이 됩니다.</li><li><strong>가입 동의 및 베타 초대:</strong> 동의한 약관·방침 버전과 동의 시각, 초대받는 분의 별명 또는 이름, 초대 발급·사용 정보와 Pro 권한을 계정에 연결해 보관합니다. 초대 토큰은 서버에 해시로 저장됩니다.</li><li><strong>기술 로그:</strong> 안정성과 보안을 위해 인증·연결 과정에서 IP 주소, 오류 및 요청 시각 등의 정보가 인프라 제공자에 의해 제한적으로 기록될 수 있습니다.</li></ul>
       <h2>2. 이용 목적</h2><p>계정 인증, 동일 계정 및 임시 코드로 연결한 기기 간 텍스트·파일 전송, 가입 동의 관리, 베타 초대와 Pro 권한 관리, 부정 이용 방지, 장애 분석과 서비스 보안 유지에만 사용합니다.</p>
       <h2>3. 클립보드 내용의 보관</h2><p>Clipbridge는 클립보드 텍스트를 서비스 데이터베이스에 기록으로 저장하지 않습니다. 텍스트는 실시간 통신 채널을 통해 연결된 기기에 전달됩니다. 다만 네트워크 제공자의 단기 기술 로그나 이용자 기기의 운영체제 클립보드 기록은 각 제공자의 정책과 기기 설정에 따릅니다.</p>
       <h2>4. 외부 서비스</h2><ul><li><strong>Google:</strong> Google OAuth 로그인 및 계정 인증</li><li><strong>Supabase:</strong> 인증 세션과 실시간 기기 간 메시지 전달 인프라</li><li><strong>Netlify:</strong> 웹사이트 호스팅, 파일 전송 API 및 기본 접속 로그</li><li><strong>Cloudflare R2:</strong> 업로드한 파일의 임시 저장</li></ul><p>각 제공자는 해당 서비스를 제공하는 범위에서 정보를 처리할 수 있으며 각자의 개인정보처리방침이 적용됩니다.</p>
