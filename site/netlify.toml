@@ -133,3 +133,9 @@
   to = "/.netlify/functions/tester-invite"
   status = 200
   force = true
+
+[[headers]]
+  for = "/updates/current.json"
+  [headers.values]
+    Content-Type = "application/json; charset=utf-8"
+    Cache-Control = "no-cache, no-store, must-revalidate"

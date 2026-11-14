@@ -136,9 +136,11 @@ Apply `supabase/device-selection.sql` before deploying the web/API and desktop a
 
 The renderer build emits `src/renderer.bundle.css` and `site/app/app.bundle.css` from the shared selection stylesheet. Both HTML entry points must load these assets.
 
-### 버전 규칙
+### 버전 규칙과 기존 설치본 자동 전환
 
-0.5.3부터 표시·실제 버전(package·Cargo·Tauri·설치 파일·매니페스트)을 모두 통일하며 다음은 0.5.4, 0.5.5, 0.5.6입니다. 이전 공개 0.5.2는 내부 번호 0.5.20을 사용했으므로 해당 설치본에서 0.5.3으로 전환할 때 한 번 수동 설치가 필요합니다. 기존 서명 파일은 보존하며 동일 번호가 이미 있으면 새 파일은 콘텐츠 해시 하위 경로에 게시합니다.
+앱 표시·실제 버전(package·Cargo·Tauri·설치 파일)은 0.5.3이며 다음은 0.5.4, 0.5.5입니다. 최신 앱은 `/updates/current.json`을 확인합니다. 이전 0.5.20 설치본과 초기 0.5.3 설치본은 `/updates/latest.json`을 확인하므로 이 경로는 전환 전용 프로토콜 0.5.21을 유지합니다. 전환 패키지는 실제 버전이 0.5.3이지만 원래 키로 `--app-version 0.5.21`을 지정해 별도 서명하며, 설치 후 새 피드로 옮겨 반복 업데이트를 막습니다. 예전 앱의 첫 알림에는 전환 번호가 표시될 수 있습니다. 수동 재설치는 요구하지 않습니다.
+
+전환을 처음 게시할 때 `publish_updates=true`, `publish_legacy_bridge=true`로 빌드합니다. 이후 일반 배포는 `publish_updates=true`만 사용해 current.json만 갱신하고 이전 앱용 전환 피드는 보존합니다. 두 플랫폼의 서명과 서명된 프로토콜 버전을 모두 확인하기 전에는 전환 피드를 바꾸지 않습니다. 기존 공개 서명 파일을 덮어쓰지 않습니다.
 
 ### 이름이 있는 PC 테스터 초대
 

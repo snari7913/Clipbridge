@@ -7,6 +7,10 @@ on:
         description: Build signed packages and publish the automatic update manifest
         type: boolean
         default: false
+      publish_legacy_bridge:
+        description: Publish the one-time automatic migration for legacy 0.5.20 clients
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
@@ -34,7 +38,7 @@ jobs:
       - name: Test codes and file access in an isolated database
         run: node scripts/test-friend-connections.mjs "$(pg_config --bindir)"
       - name: Test updater signature verification and publication guards
-        run: sudo apt-get update && sudo apt-get install -y minisign && python3 test/test_prepare_updates.py
+        run: sudo apt-get update && sudo apt-get install -y minisign && python3 test/test_prepare_updates.py && python3 test/test_legacy_bridge.py
 
   build-desktop:
     strategy:
@@ -115,6 +119,11 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
       - uses: actions/download-artifact@v4
         with:
           pattern: Clipbridge-*
@@ -122,6 +131,12 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y minisign
       - name: Verify both packages against the installed app's public key
         run: python3 scripts/prepare-updates.py /tmp/clipbridge-updaters
+      - name: Sign and verify the one-time legacy migration
+        if: inputs.publish_legacy_bridge
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: python3 scripts/prepare-legacy-bridge.py
       - name: Publish verified update files and manifest
         run: |
           git config user.name 'github-actions[bot]'

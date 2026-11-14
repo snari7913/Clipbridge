@@ -53,6 +53,11 @@ def prepare(artifacts, root):
             signature = Path(temporary) / f'{platform}.sig'
             signature.write_bytes(decoded)
             subprocess.run(['minisign', '-Vm', str(binary), '-x', str(signature), '-P', public_key], check=True)
+            if updater.get('requireSignedVersion'):
+                trusted = next((line.removeprefix('trusted comment: ') for line in decoded.decode().splitlines() if line.startswith('trusted comment: ')), '')
+                bound = next((part.removeprefix('version:') for part in trusted.split('\t') if part.startswith('version:')), None)
+                if bound != version:
+                    raise ValueError('Signature version does not match the app release')
             signatures[platform] = base64.b64encode(decoded).decode()
     # Do not alter the public manifest or copy downloads until BOTH signatures
     # have verified against the key already trusted by installed clients.
@@ -80,7 +85,10 @@ def prepare(artifacts, root):
         'pub_date': datetime.now(timezone.utc).isoformat(),
         'platforms': platforms,
     }
-    (root / 'site/updates/latest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n')
+    manifest_path = root / 'site' / endpoint.path.lstrip('/')
+    if manifest_path.resolve().parent != (root / 'site/updates').resolve():
+        raise ValueError('The update feed must be directly under site/updates')
+    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n')
     platform_script = root / 'site/platform.js'
     if platform_script.exists():
         source = platform_script.read_text()

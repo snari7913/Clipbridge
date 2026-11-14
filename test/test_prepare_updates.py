@@ -78,6 +78,19 @@ class UpdaterPublicationTest(unittest.TestCase):
         self.assertNotIn('display_version', manifest)
         self.assertEqual(updater.prepare(self.artifacts, self.root)['platforms']['windows-x86_64']['url'], url)
 
+    def test_modern_publication_preserves_the_legacy_bridge(self):
+        self.config['plugins']['updater']['endpoints']=['https://example.com/updates/current.json']
+        self.write_config()
+        manifest=updater.prepare(self.artifacts,self.root)
+        self.assertEqual((self.root/'site/updates/latest.json').read_text(),self.previous)
+        self.assertEqual(json.loads((self.root/'site/updates/current.json').read_text())['version'],manifest['version'])
+
+    def test_strict_feed_rejects_a_signature_without_a_bound_version(self):
+        self.config['plugins']['updater']['requireSignedVersion']=True
+        self.write_config()
+        with self.assertRaises(ValueError): updater.prepare(self.artifacts,self.root)
+        self.assert_unpublished()
+
     def test_tampered_installer_never_changes_public_manifest(self):
         self.windows.write_bytes(self.windows.read_bytes() + b'tampered')
         with self.assertRaises(subprocess.CalledProcessError):
