@@ -145,3 +145,7 @@ The renderer build emits `src/renderer.bundle.css` and `site/app/app.bundle.css`
 ### 이름이 있는 PC 테스터 초대
 
 `supabase/tester-personalization.sql`을 웹/앱 배포 전에 적용합니다. 개발자 전용 이름 입력 창에서 별명/이름(1~40자)을 받아 초대를 생성합니다. 공개 미리보기 식별자는 쿼리에, 실제 등록 토큰은 URL fragment에 두며 서버가 카카오톡 Open Graph 제목을 렌더링합니다. 공개 식별자로는 이름만 조회할 수 있고 초대를 사용할 수 없습니다. 모바일 등록은 UI 및 서버 User-Agent 검사에서 차단합니다. User-Agent는 기기 인증 수단이 아니며 PC 모드·위조를 완벽히 구분하지는 못합니다. Pro를 PC에서 등록한 계정의 모바일 사용은 유지합니다.
+
+### 시험용 MSI
+
+`build-msi-preview.yml`은 수동 실행 전용입니다. 현재 앱 버전으로 별도 `Clipbridge MSI Preview` 제품·앱 식별자·프로토콜을 사용하고 자동 업데이트는 끕니다. Windows Installer 데이터베이스와 관리 추출을 검증한 뒤 7일 보관 빌드 아티팩트를 만듭니다. 시험용 MSI는 기존 EXE 배포나 일반 업데이트 피드를 바꾸지 않으며 Authenticode 서명은 포함하지 않습니다.

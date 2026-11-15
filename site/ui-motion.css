@@ -23,3 +23,11 @@ button:not(:disabled):active,a.primary:active,summary:active { transform:scale(.
   *,*::before,*::after { animation:none !important; transition:none !important; scroll-behavior:auto !important; }
   button:not(:disabled):hover,a.primary:hover,summary:hover,button:not(:disabled):active,a.primary:active,summary:active { transform:none; }
 }
+
+/* Native details keeps pointer and keyboard activation reliable. */
+@supports (interpolate-size:allow-keywords) {
+  .friend-panel { interpolate-size:allow-keywords; }
+  .friend-panel::details-content { block-size:0; min-block-size:0; overflow:clip; content-visibility:hidden; transition:block-size var(--cb-motion-normal) var(--cb-motion-ease),content-visibility var(--cb-motion-normal) allow-discrete; }
+  .friend-panel[open]::details-content { block-size:auto; content-visibility:visible; }
+}
+@media(prefers-reduced-motion:reduce){.friend-panel::details-content{transition:none !important;}}

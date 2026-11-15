@@ -139,3 +139,10 @@
   [headers.values]
     Content-Type = "application/json; charset=utf-8"
     Cache-Control = "no-cache, no-store, must-revalidate"
+
+[[headers]]
+  for = "/downloads/preview/*.msi"
+  [headers.values]
+    Content-Type = "application/x-msi"
+    Content-Disposition = "attachment"
+    Cache-Control = "no-cache, must-revalidate"

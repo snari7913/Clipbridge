@@ -64,10 +64,10 @@ export function setupMotion(root = document) {
   initialized.add(root);
   const view = root.defaultView;
   const media = view.matchMedia('(prefers-reduced-motion: reduce)');
-  const panels = '#setupView,#syncView,#loginView,#receiverView,#legalAgreement,#legalDocument,#codeField,#emailCodeActions,#testerNotice,#testerInviteResult,#testerIssueNameStep,#friendCreatePane,#friendJoinPane,#friendCodeDisplay,#transferProgress,#receivedFile,#fileCard,#updateBanner,.account-dropdown';
+  const panels = '#setupView,#syncView,#loginView,#receiverView,#legalAgreement,#legalDocument,#codeField,#emailCodeActions,#testerNotice,#testerInviteResult,#testerIssueNameStep,.friend-content,#friendCreatePane,#friendJoinPane,#friendCodeDisplay,#transferProgress,#receivedFile,#fileCard,#updateBanner,.account-dropdown';
   const layout = '.device,.switch-row,.file-transfer,.received-file,.file-card,.copy-card,.pro-card,.friend-panel,.receiver-status,.mobile-meta,.tester-issue-sheet,.legal-sheet';
   let visible = new Set(), positions = new Map(), scheduled = false;
-  const seen = element => Boolean(element.isConnected && element.getClientRects().length && !element.closest('[hidden],.hidden,dialog:not([open])'));
+  const seen = element => Boolean(element.isConnected && element.getClientRects().length && !element.closest('[hidden],.hidden,dialog:not([open]),details:not([open])'));
   const update = () => {
     scheduled = false;
     const current = new Set([...root.querySelectorAll(panels)].filter(seen));
@@ -80,7 +80,9 @@ export function setupMotion(root = document) {
     const next = new Map();
     for (const element of root.querySelectorAll(layout)) {
       if (!seen(element)) continue;
-      const box = element.getBoundingClientRect(); next.set(element, animations.has(element)?positions.get(element)||box:box);
+      const rect = element.getBoundingClientRect();
+      const box = {left:rect.left+view.scrollX,top:rect.top+view.scrollY,height:rect.height};
+      next.set(element, animations.has(element)?positions.get(element)||box:box);
       const old = positions.get(element);
       if (!old || media.matches || animations.has(element) || entering.some(parent => parent.contains(element))) continue;
       if(element.matches('.tester-issue-sheet,.legal-sheet')){if(Math.abs(old.height-box.height)>2)animate(element,[{height:`${old.height}px`,overflow:'clip'},{height:`${box.height}px`,overflow:'clip'}],260);continue;}
@@ -91,19 +93,22 @@ export function setupMotion(root = document) {
   };
   const schedule = () => { if (!scheduled) { scheduled = true; view.requestAnimationFrame(update); } };
   const observer = new view.MutationObserver(records => {
+    let changed=false;
     for (const record of records) {
+      if(record.type==='attributes'&&record.oldValue!==record.target.getAttribute(record.attributeName))changed=true;
+      if(record.type==='childList'&&[...record.addedNodes,...record.removedNodes].some(node=>node.nodeType===1))changed=true;
       if (record.attributeName === 'open' && record.target.matches('.account-menu[open]')) {
         const drawer = record.target.querySelector('.account-dropdown');
         if (closing.has(drawer)) cancelClose(drawer);
       }
       if (record.type === 'childList' && record.target.matches?.('#receivedText,#mobileFileName,#receivedFileName')) {
         const card = record.target.closest('.copy-card,.file-card,.received-file');
-        if (card && seen(card)) reveal(card);
+        if (card && seen(card)) {reveal(card);changed=true;}
       }
     }
-    schedule();
+    if(changed)schedule();
   });
-  observer.observe(root.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class','hidden','open','aria-selected'] });
+  observer.observe(root.body, { subtree: true, childList: true, attributes: true, attributeOldValue:true, attributeFilter: ['class','hidden','open','aria-selected'] });
   root.addEventListener('click', event => {
     const summary = event.target.closest?.('summary');
     const details = summary?.parentElement;
@@ -114,22 +119,13 @@ export function setupMotion(root = document) {
       else if (details.open) { event.preventDefault(); closeMenu(details); }
       return;
     }
-    if (media.matches) return;
-    event.preventDefault();
-    const start = details.getBoundingClientRect().height;
-    const collapse = details.open && !closing.has(details);
-    cancelClose(details); animations.get(details)?.cancel();
-    details.open = true;
-    const end = collapse ? summary.getBoundingClientRect().height : details.scrollHeight;
-    const animation = animate(details, [{ height: `${start}px` }, { height: `${end}px` }], 280);
-    if (!animation) { details.open = !collapse; return; }
-    if (collapse) {
-      const pending = { animation, inert: details.inert, finish: () => { details.open = false; } };
-      closing.set(details, pending);
-      animation.finished.then(() => { if (closing.get(details) === pending) { closing.delete(details); details.open = false; schedule(); } }, () => {});
-    }
-    animation.finished.then(()=>{positions.clear();schedule();},schedule);
+    // The browser owns disclosure state; do not intercept native arrow/keyboard toggles.
   }, true);
+  root.addEventListener('toggle',event=>{if(event.target.matches?.('.friend-panel')){positions.clear();schedule();}},true);
+  root.addEventListener('scroll',()=>{
+    positions.clear();
+    for(const [element,animation] of animations)if(element.matches(layout))animation.cancel();
+  },{capture:true,passive:true});
   view.addEventListener('resize', () => { positions.clear(); schedule(); });
   media.addEventListener?.('change', () => {
     if (media.matches) {
