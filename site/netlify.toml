@@ -146,3 +146,21 @@
     Content-Type = "application/x-msi"
     Content-Disposition = "attachment"
     Cache-Control = "no-cache, must-revalidate"
+
+[[headers]]
+  for = "/downloads/windows/*.zip"
+  [headers.values]
+    Content-Type = "application/zip"
+    Content-Disposition = "attachment"
+
+[[headers]]
+  for = "/downloads/windows/*.msi"
+  [headers.values]
+    Content-Type = "application/x-msi"
+    Content-Disposition = "attachment"
+
+[[headers]]
+  for = "/updates/msi/current.json"
+  [headers.values]
+    Content-Type = "application/json; charset=utf-8"
+    Cache-Control = "no-cache, no-store, must-revalidate"

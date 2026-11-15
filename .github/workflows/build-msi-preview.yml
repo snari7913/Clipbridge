@@ -1,7 +1,24 @@
-name: Build temporary MSI preview
+name: Build Windows MSI
 
 on:
   workflow_dispatch:
+    inputs:
+      preview_identity:
+        description: Use the isolated preview identity instead of the real Clipbridge app
+        type: boolean
+        default: true
+      publish_download:
+        description: Publish the production MSI ZIP on the Windows download buttons
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      preview_identity:
+        type: boolean
+        default: false
+      publish_download:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -24,19 +41,23 @@ jobs:
           workspaces: src-tauri
           shared-key: build-windows
       - run: npm ci
-      - name: Prepare an isolated preview identity
+      - name: Prepare the selected MSI identity
         shell: pwsh
         run: |
           $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
           "CLIPBRIDGE_VERSION=$version" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
-          $overlay = @{
-            productName = 'Clipbridge MSI Preview'
-            identifier = 'app.clipbridge.msi-preview'
-            bundle = @{ createUpdaterArtifacts = $false }
-            plugins = @{
-              updater = @{ endpoints = @() }
-              'deep-link' = @{ desktop = @{ schemes = @('clipbridge-msi-preview') } }
-            }
+          $preview = '${{ inputs.preview_identity }}' -eq 'true'
+          $overlay = @{ bundle = @{ createUpdaterArtifacts = $false } }
+          if ($preview) {
+            $overlay.productName = 'Clipbridge MSI Preview'
+            $overlay.identifier = 'app.clipbridge.msi-preview'
+            $overlay.plugins = @{ updater = @{ endpoints = @() }; 'deep-link' = @{ desktop = @{ schemes = @('clipbridge-msi-preview') } } }
+            "MSI_PRODUCT=Clipbridge MSI Preview" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+            "MSI_ARTIFACT=Clipbridge-MSI-preview-$version" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          } else {
+            $overlay.plugins = @{ updater = @{ endpoints = @('https://clipbridge.duckdns.org/updates/msi/current.json') } }
+            "MSI_PRODUCT=Clipbridge" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+            "MSI_ARTIFACT=Clipbridge-Windows-MSI-$version" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
           }
           $path = Join-Path $env:RUNNER_TEMP 'clipbridge-msi-preview.json'
           $overlay | ConvertTo-Json -Depth 8 | Set-Content $path -Encoding utf8
@@ -57,7 +78,7 @@ jobs:
           $view.Execute()
           $name = $view.Fetch().StringData(1)
           $view.Close()
-          if ($name -ne 'Clipbridge MSI Preview') { throw 'Preview identity was not isolated.' }
+          if ($name -ne $env:MSI_PRODUCT) { throw 'Unexpected MSI product identity.' }
           $view = $database.OpenView('SELECT `Value` FROM `Property` WHERE `Property` = ''ProductVersion''')
           $view.Execute()
           $version = $view.Fetch().StringData(1)
@@ -75,17 +96,50 @@ jobs:
           if ($apps.Count -ne 1) { throw 'The MSI does not contain exactly one app executable.' }
           $payload = [Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes($apps[0].FullName))
           if ($payload.Contains('https://clipbridge.duckdns.org/updates/current.json')) { throw 'Preview still contains the production update endpoint.' }
+          $production = '${{ inputs.preview_identity }}' -ne 'true'
+          if ($production -and -not $payload.Contains('https://clipbridge.duckdns.org/updates/msi/current.json')) { throw 'Production MSI update endpoint is missing.' }
           New-Item -ItemType Directory -Force artifacts | Out-Null
-          $name = "Clipbridge_$($env:CLIPBRIDGE_VERSION)_x64_preview.msi"
+          $name = if ($production) { "Clipbridge_$($env:CLIPBRIDGE_VERSION)_x64.msi" } else { "Clipbridge_$($env:CLIPBRIDGE_VERSION)_x64_preview.msi" }
           $destination = Join-Path (Resolve-Path artifacts) $name
           Copy-Item $msi.FullName $destination
           $hash = (Get-FileHash $destination -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  $name" | Set-Content "$destination.sha256" -Encoding ascii
-          @{ productName = 'Clipbridge MSI Preview'; version = $version; bytes = (Get-Item $destination).Length; sha256 = $hash; authenticodeSigned = $false; productionUpdaterEnabled = $false } | ConvertTo-Json | Set-Content artifacts/preview-info.json -Encoding utf8
+          @{ productName = $env:MSI_PRODUCT; version = $version; bytes = (Get-Item $destination).Length; sha256 = $hash; authenticodeSigned = $false; productionUpdaterEnabled = $production } | ConvertTo-Json | Set-Content artifacts/preview-info.json -Encoding utf8
           Write-Output "Verified isolated MSI $version; app payload extraction passed."
+      - name: Sign production MSI for automatic updates
+        if: ${{ !inputs.preview_identity }}
+        shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: npx tauri signer sign --app-version "$env:CLIPBRIDGE_VERSION" "artifacts/Clipbridge_$($env:CLIPBRIDGE_VERSION)_x64.msi"
       - uses: actions/upload-artifact@v4
         with:
-          name: Clipbridge-MSI-preview-${{ env.CLIPBRIDGE_VERSION }}
+          name: ${{ env.MSI_ARTIFACT }}
           path: artifacts/*
           retention-days: 7
           if-no-files-found: error
+
+  publish-msi:
+    if: ${{ inputs.publish_download && !inputs.preview_identity }}
+    needs: build-msi
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Clipbridge-Windows-MSI-*
+          path: /tmp/clipbridge-msi
+      - run: sudo apt-get update && sudo apt-get install -y minisign
+      - run: python3 scripts/prepare-msi-download.py /tmp/clipbridge-msi
+      - name: Publish only the Windows MSI download and feed
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add site/downloads/windows site/updates/msi site/platform.js
+          git diff --cached --quiet && exit 0
+          git commit -m 'release: publish Windows MSI ZIP download'
+          git pull --rebase origin main
+          git push origin HEAD:main

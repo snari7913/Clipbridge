@@ -38,7 +38,7 @@ jobs:
       - name: Test codes and file access in an isolated database
         run: node scripts/test-friend-connections.mjs "$(pg_config --bindir)"
       - name: Test updater signature verification and publication guards
-        run: sudo apt-get update && sudo apt-get install -y minisign && python3 test/test_prepare_updates.py && python3 test/test_legacy_bridge.py
+        run: sudo apt-get update && sudo apt-get install -y minisign && python3 test/test_prepare_updates.py && python3 test/test_legacy_bridge.py && python3 test/test_msi_download.py
 
   build-desktop:
     strategy:
@@ -111,9 +111,18 @@ jobs:
             src-tauri/target/aarch64-apple-darwin/release/bundle/macos/*.app.tar.gz*
           if-no-files-found: error
 
+  build-windows-msi:
+    permissions:
+      contents: write
+    if: inputs.publish_updates
+    uses: ./.github/workflows/build-msi-preview.yml
+    with:
+      preview_identity: false
+    secrets: inherit
+
   publish-updates:
     if: inputs.publish_updates
-    needs: [database-tests, build-desktop]
+    needs: [database-tests, build-desktop, build-windows-msi]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -131,6 +140,8 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y minisign
       - name: Verify both packages against the installed app's public key
         run: python3 scripts/prepare-updates.py /tmp/clipbridge-updaters
+      - name: Verify and package the Windows MSI download
+        run: python3 scripts/prepare-msi-download.py /tmp/clipbridge-updaters
       - name: Sign and verify the one-time legacy migration
         if: inputs.publish_legacy_bridge
         env:
@@ -141,7 +152,7 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add site/updates site/platform.js site/index.html
+          git add site/updates site/downloads/windows site/platform.js site/index.html
           git diff --cached --quiet && exit 0
           git commit -m 'release: publish signed automatic update packages'
           git pull --rebase origin main
