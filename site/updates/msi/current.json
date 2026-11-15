@@ -1,0 +1,11 @@
+{
+  "version": "0.5.4",
+  "notes": "새 버전을 사용할 수 있습니다.",
+  "pub_date": "2026-11-15T04:17:40.319967+00:00",
+  "platforms": {
+    "windows-x86_64": {
+      "url": "https://clipbridge.duckdns.org/downloads/windows/0.5.4/b7e9bd71313b/Clipbridge_0.5.4_x64.msi",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSY05GaTdzY0Zmci9WZy8xNWpvRjZzR0tBKzdxSVhWNGZzak9UcXZaSWZBZ0RjVVBBM2FWSjFhaEs1aTY1Y1VxSWVZVmhNUzdxTmxzcXhudUtyOGhVNnN0UlpaQXpXV1FvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk0NzE2MjM2CWZpbGU6Q2xpcGJyaWRnZV8wLjUuNF94NjQubXNpCXZlcnNpb246MC41LjQKZktQcTBTYm9OU01RanByN0dHaUpSZm9pTE5kUjN6dVFoWGkxS2tObnFuVUU3UFJqM2pXTEpMMFM2cU8rU2dPdXFrbUg2eCtsSzBJVTB1cW9PLzFoQ3c9PQo="
+    }
+  }
+}
