@@ -1,0 +1,91 @@
+name: Build temporary MSI preview
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-msi:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          shared-key: build-windows
+      - run: npm ci
+      - name: Prepare an isolated preview identity
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          "CLIPBRIDGE_VERSION=$version" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          $overlay = @{
+            productName = 'Clipbridge MSI Preview'
+            identifier = 'app.clipbridge.msi-preview'
+            bundle = @{ createUpdaterArtifacts = $false }
+            plugins = @{
+              updater = @{ endpoints = @() }
+              'deep-link' = @{ desktop = @{ schemes = @('clipbridge-msi-preview') } }
+            }
+          }
+          $path = Join-Path $env:RUNNER_TEMP 'clipbridge-msi-preview.json'
+          $overlay | ConvertTo-Json -Depth 8 | Set-Content $path -Encoding utf8
+          "MSI_PREVIEW_CONFIG=$path" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Build the MSI without publishing an update
+        shell: pwsh
+        run: npx tauri build --bundles msi --config src-tauri/tauri.windows-ci.conf.json --config "$env:MSI_PREVIEW_CONFIG"
+      - name: Verify MSI identity, version and extracted executable
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $files = @(Get-ChildItem 'src-tauri/target/release/bundle/msi/*.msi')
+          if ($files.Count -ne 1) { throw 'Expected exactly one preview MSI.' }
+          $msi = $files[0]
+          $installer = New-Object -ComObject WindowsInstaller.Installer
+          $database = $installer.OpenDatabase($msi.FullName, 0)
+          $view = $database.OpenView('SELECT `Value` FROM `Property` WHERE `Property` = ''ProductName''')
+          $view.Execute()
+          $name = $view.Fetch().StringData(1)
+          $view.Close()
+          if ($name -ne 'Clipbridge MSI Preview') { throw 'Preview identity was not isolated.' }
+          $view = $database.OpenView('SELECT `Value` FROM `Property` WHERE `Property` = ''ProductVersion''')
+          $view.Execute()
+          $version = $view.Fetch().StringData(1)
+          $view.Close()
+          if ($version -ne $env:CLIPBRIDGE_VERSION -and $version -ne "$env:CLIPBRIDGE_VERSION.0") { throw 'MSI version differs from the app.' }
+          $target = Join-Path $env:RUNNER_TEMP 'clipbridge-msi-extracted'
+          $log = Join-Path $env:RUNNER_TEMP 'clipbridge-msi-validation.log'
+          $arguments = @('/a', "`"$($msi.FullName)`"", '/qn', '/norestart', "TARGETDIR=`"$target`"", '/L*V', "`"$log`"")
+          $process = Start-Process msiexec.exe -ArgumentList $arguments -Wait -PassThru
+          if ($process.ExitCode -notin @(0,3010)) {
+            Get-Content $log -Tail 40
+            throw "MSI administrative extraction failed: $($process.ExitCode)"
+          }
+          $apps = @(Get-ChildItem $target -Recurse -Filter clipbridge.exe)
+          if ($apps.Count -ne 1) { throw 'The MSI does not contain exactly one app executable.' }
+          $payload = [Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes($apps[0].FullName))
+          if ($payload.Contains('https://clipbridge.duckdns.org/updates/current.json')) { throw 'Preview still contains the production update endpoint.' }
+          New-Item -ItemType Directory -Force artifacts | Out-Null
+          $name = "Clipbridge_$($env:CLIPBRIDGE_VERSION)_x64_preview.msi"
+          $destination = Join-Path (Resolve-Path artifacts) $name
+          Copy-Item $msi.FullName $destination
+          $hash = (Get-FileHash $destination -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $name" | Set-Content "$destination.sha256" -Encoding ascii
+          @{ productName = 'Clipbridge MSI Preview'; version = $version; bytes = (Get-Item $destination).Length; sha256 = $hash; authenticodeSigned = $false; productionUpdaterEnabled = $false } | ConvertTo-Json | Set-Content artifacts/preview-info.json -Encoding utf8
+          Write-Output "Verified isolated MSI $version; app payload extraction passed."
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Clipbridge-MSI-preview-${{ env.CLIPBRIDGE_VERSION }}
+          path: artifacts/*
+          retention-days: 7
+          if-no-files-found: error
