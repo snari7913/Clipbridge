@@ -1,15 +1,15 @@
 {
-  "version": "0.5.3",
+  "version": "0.5.4",
   "notes": "새 버전을 사용할 수 있습니다.",
-  "pub_date": "2026-11-14T10:14:09.148711+00:00",
+  "pub_date": "2026-11-15T02:09:44.311233+00:00",
   "platforms": {
     "windows-x86_64": {
-      "url": "https://clipbridge.duckdns.org/updates/0.5.3/6759d41ed814/Clipbridge_0.5.3_x64-setup.exe",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSY05GaTdzY0Zmcnp1UEl5QTdha3E2VmluNnA5YlY1VDZ4NjBNcXJZL1Rnd3NZaWcyamlLZWFrNE1ZZzZTUE9KbHJCclQ5OGtUTmF5cE1oQjlLRE1kcCsrU2dES2g2VEFNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk0NjUxMjE2CWZpbGU6Q2xpcGJyaWRnZV8wLjUuM194NjQtc2V0dXAuZXhlCXZlcnNpb246MC41LjMKTmJUVFdsMDF1TTkzVDBJTWZ5dHBaWnVRT3FZMURxUnZLMXlkQTZoSWhkMGxad2l4czlSZy9DaEcyYWxtQko3WGZYbWdLdkdwTDFhdUQ4NU1XRVBaQWc9PQo="
+      "url": "https://clipbridge.duckdns.org/updates/0.5.4/dd08594c23de/Clipbridge_0.5.4_x64-setup.exe",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSY05GaTdzY0ZmcjhaWm5YNXYyT3ZOVWVEUktaNFBtZ29Dakp5djNGdnR0WmZzK0U3bDNVUEJjRnp0TzRxMm80N0lWalF4WGx3QlFVMTl1djVLdHBId0NmejJaUFpsZXdJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk0NzA4NTMxCWZpbGU6Q2xpcGJyaWRnZV8wLjUuNF94NjQtc2V0dXAuZXhlCXZlcnNpb246MC41LjQKdjZ6aU1Nd25kNDBSRktkSWhKdG5oNmdBdGlNclQvVllQYWdtTnZLNnFSbmxTSDJYUHhjZ2hYNkxIb3h6Tkg1cVA4L0V4Q2ErQ1NFaUxhVWZtTDhHQ3c9PQo="
     },
     "darwin-aarch64": {
-      "url": "https://clipbridge.duckdns.org/updates/0.5.3/6759d41ed814/Clipbridge-0.5.3-darwin-aarch64.app.tar.gz",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSY05GaTdzY0Zmcnh0b3p1MVVoOTI2enJ3cXZGc3RMTVlNZ096ZGRjUUJVRmdaRzY2RUZIMkJkNy8rZ3RGczU4OGd2RkZvVG13ZFpUekcyb1pkdDMzaGVZYms5ZnJiRFFzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk0NjUxMDI1CWZpbGU6Q2xpcGJyaWRnZS5hcHAudGFyLmd6CXZlcnNpb246MC41LjMKd3I3V1JtWHBLWUticlNIYlk1bDEyWWZ1S0FtZ2c5ei9RSFVaRVc2aEN1bjcrQ3ArcDF1bCtJUmthL0NVb1pyeHVQaXlVSTE2dFcxUndRaHpaUnAvQnc9PQo="
+      "url": "https://clipbridge.duckdns.org/updates/0.5.4/dd08594c23de/Clipbridge-0.5.4-darwin-aarch64.app.tar.gz",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSY05GaTdzY0Zmcnl5WjFhRkNmZDlueWM5SktLdzFCTEdhc0JyWUs5WXoxc1g2ZCtHQWFSR1M5aWdlRVYwd2RjNVlNVDZCaVBPQlNNVTdveHVWT1QrSURVR25sS3RrMEFvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk0NzA4MzU5CWZpbGU6Q2xpcGJyaWRnZS5hcHAudGFyLmd6CXZlcnNpb246MC41LjQKc1NTR2UwNnk2aG0ycDEvTkpVTU5kSGs1NjRDSVRydFU2N0dIZ1VmbmZIUS9Rdy9Vc3dzQks5Z0htOWZVRzcvUzlVT0c4MTdyT0l1bG1oUGh4NHdWQnc9PQo="
     }
   }
 }

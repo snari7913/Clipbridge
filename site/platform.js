@@ -29,10 +29,10 @@
   }
   if (/Windows/i.test(ua)) {
     setDownload({
-      href: 'https://clipbridge.duckdns.org/updates/0.5.3/6759d41ed814/Clipbridge_0.5.3_x64-setup.exe',
+      href: 'https://clipbridge.duckdns.org/updates/0.5.4/dd08594c23de/Clipbridge_0.5.4_x64-setup.exe',
       labels: ['Windows용 받기', 'Clipbridge for Windows', 'Windows용 앱 다운로드'],
       status: 'Windows 공개 베타',
-      details: 'Windows 10/11 64비트 · 베타 0.5.3',
+      details: 'Windows 10/11 64비트 · 베타 0.5.4',
       help: '현재 베타 앱은 개발자 서명이 없습니다. 처음 실행할 때 Windows의 보안 안내가 표시될 수 있습니다.'
     });
     return;
@@ -40,10 +40,10 @@
 
   if (/Macintosh|Mac OS X/i.test(ua)) {
     setDownload({
-      href: 'https://clipbridge.duckdns.org/updates/0.5.3/6759d41ed814/Clipbridge-0.5.3-darwin-aarch64.app.tar.gz',
+      href: 'https://clipbridge.duckdns.org/updates/0.5.4/dd08594c23de/Clipbridge-0.5.4-darwin-aarch64.app.tar.gz',
       labels: ['macOS용 받기', 'Clipbridge for macOS', 'macOS용 앱 다운로드'],
       status: 'macOS 공개 베타',
-      details: 'Apple Silicon · 베타 0.5.3',
+      details: 'Apple Silicon · 베타 0.5.4',
       help: '현재 베타 앱은 개발자 서명이 없습니다. 처음 실행할 때 macOS의 보안 안내가 표시될 수 있습니다.'
     });
     return;
